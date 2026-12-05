@@ -1,11 +1,12 @@
 'use client';
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CatalogResponse, Satellite } from '@/lib/catalog/types';
 import { decodeCatalog } from '@/lib/catalog/wire';
 import { isLowPowerDevice } from '@/lib/device';
 import { orbitOf } from '@/lib/filters';
+import { dedupedStorage, syncAcrossTabs } from '@/lib/prefs-storage';
 import type { OrbitClass } from '@/lib/orbit/elements';
 import type { Observer } from '@/lib/orbit/propagate';
 
@@ -155,6 +156,7 @@ export const useApp = create<AppState>()(
     {
       name: 'ephemeris-prefs',
       version: 1,
+      storage: createJSONStorage(() => dedupedStorage(localStorage)),
       partialize: (s) => ({
         hiddenCategories: s.hiddenCategories,
         hiddenOrbits: s.hiddenOrbits,
@@ -166,6 +168,8 @@ export const useApp = create<AppState>()(
     },
   ),
 );
+
+if (typeof window !== 'undefined') syncAcrossTabs(useApp);
 
 function defaultCinematic(): boolean {
   return typeof window !== 'undefined' && !isLowPowerDevice();
