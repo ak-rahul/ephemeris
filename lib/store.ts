@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { alertKey, toggleAlert, type PassAlert } from '@/lib/alerts';
 import type { CatalogResponse, Satellite } from '@/lib/catalog/types';
 import { decodeCatalog } from '@/lib/catalog/wire';
 import { isLowPowerDevice } from '@/lib/device';
@@ -39,6 +40,8 @@ interface AppState {
   observerZone: string | null;
   /** Bloom, anti-aliasing and vignette. Off by default on phones and low-core machines. */
   cinematic: boolean;
+  /** Passes to be alerted to, a few minutes ahead. */
+  alerts: PassAlert[];
 
   searchOpen: boolean;
   locationOpen: boolean;
@@ -58,6 +61,10 @@ interface AppState {
   setObserver: (observer: Observer | null) => void;
   setObserverZone: (zone: string | null) => void;
   setCinematic: (on: boolean) => void;
+  /** Set an alert for a pass, or clear it if set. */
+  toggleAlert: (alert: PassAlert) => void;
+  /** Clear the alerts with these keys (alertKey). */
+  removeAlerts: (keys: string[]) => void;
   setSearchOpen: (open: boolean) => void;
   setLocationOpen: (open: boolean) => void;
 }
@@ -84,6 +91,7 @@ export const useApp = create<AppState>()(
       observer: null,
       observerZone: null,
       cinematic: defaultCinematic(),
+      alerts: [],
 
       searchOpen: false,
       locationOpen: false,
@@ -150,6 +158,8 @@ export const useApp = create<AppState>()(
       setObserver: (observer) => set({ observer, observerZone: null }),
       setObserverZone: (observerZone) => set({ observerZone }),
       setCinematic: (cinematic) => set({ cinematic }),
+      toggleAlert: (alert) => set((s) => ({ alerts: toggleAlert(s.alerts, alert) })),
+      removeAlerts: (keys) => set((s) => ({ alerts: s.alerts.filter((a) => !keys.includes(alertKey(a))) })),
       setSearchOpen: (searchOpen) => set({ searchOpen }),
       setLocationOpen: (locationOpen) => set({ locationOpen }),
     }),
@@ -164,6 +174,7 @@ export const useApp = create<AppState>()(
         observer: s.observer,
         observerZone: s.observerZone,
         cinematic: s.cinematic,
+        alerts: s.alerts,
       }),
     },
   ),

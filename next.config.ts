@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The service worker must be re-read on each visit, or a new release waits on a stale one.
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache' }],
+      },
+      {
         source: '/textures/:file*',
         // Not immutable: the file names do not change when the images do.
         headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }],

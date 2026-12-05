@@ -6,7 +6,7 @@
 
 **an almanac of everything in orbit, kept live**
 
-<sub>SEVENTEEN THOUSAND SATELLITES &nbsp;·&nbsp; ONE GLOBE &nbsp;·&nbsp; RECKONED IN YOUR BROWSER</sub>
+<sub>SEVENTEEN THOUSAND SATELLITES &nbsp;·&nbsp; ONE EARTH &nbsp;·&nbsp; RECKONED IN YOUR BROWSER</sub>
 
 <br>
 
@@ -22,14 +22,15 @@ _Plate I. The station at four hundred kilometres, over Patagonia._
 
 <div align="center">
 
-|                       |                                                              |
-| --------------------: | :----------------------------------------------------------- |
-|    _what is overhead_ | every satellite above your horizon, highest first            |
-| _what to see tonight_ | the stations, Hubble and the brightest, sunlit in a dark sky |
-|      _when it passes_ | rise, peak and set, a sky chart, a calendar reminder         |
-|     _where it is now_ | altitude, speed, orbit, ground track, footprint              |
-|          _ride along_ | fly down and follow any craft through day and shadow         |
-|           _turn time_ | forty-eight hours either way, up to an hour a second         |
+|                       |                                                                 |
+| --------------------: | :-------------------------------------------------------------- |
+|    _what is overhead_ | every satellite above your horizon, highest first               |
+| _what to see tonight_ | the stations, Hubble and the brightest, sunlit in a dark sky    |
+|      _when it passes_ | rise, peak and set, a sky chart, a calendar reminder            |
+|     _where it is now_ | altitude, speed, orbit, ground track, footprint                 |
+|          _ride along_ | fly down and follow any craft through day and shadow            |
+|           _turn time_ | forty-eight hours either way, up to an hour a second            |
+|          _keep watch_ | a bell before each pass, a link to any moment, no signal needed |
 
 </div>
 
@@ -47,7 +48,7 @@ npm run dev        # localhost:3000
 npm run check      # types · lint · tests
 ```
 
-<div align="center"><sub>Node 20.19+ or 22.13+</sub></div>
+<div align="center"><sub>Node 22.13+</sub></div>
 
 ---
 

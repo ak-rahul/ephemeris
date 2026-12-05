@@ -16,6 +16,7 @@ import { passTrack, predictPasses, type Pass, type PassPoint, type TrackPoint } 
 import type { Observer } from '@/lib/orbit/propagate';
 import { useApp } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { AlertButton } from './AlertButton';
 import { SkyPlot } from './SkyPlot';
 
 const VISIBILITY = {
@@ -207,8 +208,13 @@ function PassDetails({ pass, tracked, observer, zone }: RowProps) {
           </p>
         )}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <Button variant="outline" size="sm" onClick={() => clock.setTime(pass.rise.time - MINUTE_MS)}>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(!pass.continuesAfterEnd && 'col-span-2')}
+          onClick={() => clock.setTime(pass.rise.time - MINUTE_MS)}
+        >
           <FastForward />
           Watch on the globe
         </Button>
@@ -218,6 +224,7 @@ function PassDetails({ pass, tracked, observer, zone }: RowProps) {
             Add to calendar
           </Button>
         )}
+        {!pass.continuesAfterEnd && <AlertButton sat={tracked.sat} pass={pass} zone={zone} labelled />}
       </div>
     </div>
   );

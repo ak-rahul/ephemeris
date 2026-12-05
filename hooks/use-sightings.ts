@@ -71,6 +71,8 @@ export function useSightings(satellites: Satellite[], observer: Observer | null,
     let found: Sighting[] = [];
 
     worker.onmessage = (e: MessageEvent<SightingsResponse>) => {
+      // Only answers of this worker's own shape; anything else must not reach the list.
+      if (!Array.isArray(e.data?.sightings)) return;
       found = found.concat(e.data.sightings);
       const state = { sightings: orderSightings(found), done: e.data.done, error: null };
       setResult({ for: inputs, state });

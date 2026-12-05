@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, ExternalLink, Link2, ScanEye, TriangleAlert, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, ScanEye, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import { lookAnglesAt, telemetryAt } from '@/lib/orbit/propagate';
 import { ommEpochMs, ommToTle } from '@/lib/orbit/omm';
 import { useApp, useSelectedSatellite } from '@/lib/store';
 import { PassList } from './PassList';
+import { ShareButton } from './ShareButton';
 import { Figure, Stat, StatGrid } from './Stat';
 
 /** Element sets older than this give position errors of tens of km or more. */
@@ -33,13 +34,6 @@ export function SatellitePanel() {
 
   if (!sat) return null;
   const category = CATEGORY_BY_ID.get(sat.category);
-
-  const copyLink = async () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('sat', String(sat.noradId));
-    await navigator.clipboard.writeText(url.toString());
-    toast.success('Link copied', { description: `Opens Ephemeris tracking ${sat.name}` });
-  };
 
   return (
     <section className="flex flex-col" aria-labelledby="inspector-name">
@@ -59,20 +53,7 @@ export function SatellitePanel() {
               </TooltipTrigger>
               <TooltipContent>Close-up view (F)</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  onClick={copyLink}
-                  aria-label="Copy link to this satellite"
-                >
-                  <Link2 />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Copy link</TooltipContent>
-            </Tooltip>
+            <ShareButton sat={sat} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon" className="size-8" onClick={() => select(null)} aria-label="Close">

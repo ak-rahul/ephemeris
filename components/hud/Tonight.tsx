@@ -3,6 +3,7 @@
 import { CalendarPlus, Eye, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { AlertButton } from './AlertButton';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useClockState, useSimClock } from '@/hooks/use-clock';
@@ -244,6 +245,7 @@ function SightingRow({
             )}
           </div>
         </button>
+        {observer && !over && <AlertButton sat={sat} pass={pass} zone={zone} />}
         {observer && !over && (
           <Button
             variant="ghost"

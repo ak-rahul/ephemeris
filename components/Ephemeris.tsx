@@ -4,6 +4,8 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useObserverZoneLookup } from '@/hooks/use-observer-zone';
+import { usePassAlerts } from '@/hooks/use-pass-alerts';
+import { useServiceWorker } from '@/hooks/use-service-worker';
 import { useShortcuts } from '@/hooks/use-shortcuts';
 import { useUrlSync } from '@/hooks/use-url-sync';
 import { useApp, useSelectedSatellite } from '@/lib/store';
@@ -32,6 +34,8 @@ export function Ephemeris() {
   useShortcuts();
   useUrlSync();
   useObserverZoneLookup();
+  usePassAlerts();
+  useServiceWorker();
 
   useEffect(() => {
     loadCatalog();
