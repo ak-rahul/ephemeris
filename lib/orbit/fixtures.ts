@@ -1,0 +1,55 @@
+import type { Omm } from './omm';
+
+/** ISS element set from 2008 (the classic example on Wikipedia's TLE page), as OMM plus its original TLE. */
+export const ISS_2008: { omm: Omm; tle: [string, string] } = {
+  omm: {
+    OBJECT_NAME: 'ISS (ZARYA)',
+    OBJECT_ID: '1998-067A',
+    EPOCH: '2008-09-20T12:25:40.104192',
+    MEAN_MOTION: 15.72125391,
+    ECCENTRICITY: 0.0006703,
+    INCLINATION: 51.6416,
+    RA_OF_ASC_NODE: 247.4627,
+    ARG_OF_PERICENTER: 130.536,
+    MEAN_ANOMALY: 325.0288,
+    EPHEMERIS_TYPE: 0,
+    CLASSIFICATION_TYPE: 'U',
+    NORAD_CAT_ID: 25544,
+    ELEMENT_SET_NO: 292,
+    REV_AT_EPOCH: 56353,
+    BSTAR: -1.1606e-5,
+    MEAN_MOTION_DOT: -2.182e-5,
+    MEAN_MOTION_DDOT: 0,
+  },
+  tle: [
+    '1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927',
+    '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537',
+  ],
+};
+
+/** GOES-16, a geostationary weather satellite over ~75 deg W. */
+export const GOES_16: { omm: Omm; tle: [string, string] } = {
+  omm: {
+    OBJECT_NAME: 'GOES 16',
+    OBJECT_ID: '2016-071A',
+    EPOCH: '2026-12-04T06:43:13.268352',
+    MEAN_MOTION: 1.00272231,
+    ECCENTRICITY: 0.0002669,
+    INCLINATION: 0.7573,
+    RA_OF_ASC_NODE: 83.4366,
+    ARG_OF_PERICENTER: 184.0208,
+    MEAN_ANOMALY: 161.7345,
+    EPHEMERIS_TYPE: 0,
+    CLASSIFICATION_TYPE: 'U',
+    NORAD_CAT_ID: 41866,
+    ELEMENT_SET_NO: 999,
+    REV_AT_EPOCH: 3680,
+    BSTAR: 0,
+    MEAN_MOTION_DOT: -8.1e-7,
+    MEAN_MOTION_DDOT: 0,
+  },
+  tle: [
+    '1 41866U 16071A   26338.28001468 -.00000081  00000+0  00000+0 0  9999',
+    '2 41866   0.7573  83.4366 0002669 184.0208 161.7345  1.00272231 36807',
+  ],
+};

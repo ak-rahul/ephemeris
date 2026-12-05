@@ -1,0 +1,140 @@
+/* Hallmark · shape: app screen · genre: editorial · direction: custom, the almanac (by request) · redesign: full
+ * paper: oklch(19.2% 0.063 263) · accent: oklch(73.8% 0.047 255.7) · display: Instrument Serif · body: Instrument Sans · figures: IBM Plex Mono
+ * nav: a masthead inside the plate's frame (title, search line, three tools named in words), the time ruler along its foot, the page of tables beside it · signature: the plate and page spread, the globe framed with crop marks and its readings set as a ruled almanac table · states: loading, empty, error, full
+ * axes: dark/serif-display/cool · posture: print, hairline rules and dotted leaders, Salvia Blue only on the one primary control a page has · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S5 R4 V5 · weakest: R, the plate's chrome sits on the WebGL canvas, so its legibility leans on two still gradients */
+/* Hallmark · dismissed 41 · the accent's ink is --color-signal-ink, renamed because shadcn owns --color-accent; every Salvia fill (bg-primary) sets text-primary-foreground, Deep Indigo */
+/* Hallmark · dismissed F18 · the "slots" are shadcn's data-slot="button" and data-slot="kbd" on controls, not image slots */
+/* Hallmark · dismissed F1 · the quote is in a Tailwind class string ([&>div]:!block) in Ephemeris.tsx, not prose */
+/* Hallmark · reworded "SW → NE" to "SW to NE" in the pass rows · 63 names an arrow joined to text */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tokens.css';
+@import './base.css' layer(base);
+
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn/ui's names for its variables (below), as Tailwind utilities. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-outlier);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* Nearly square, as printed rules and boxes are. */
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+}
+
+/*
+ * shadcn/ui's variables, pointed at the tokens (app/tokens.css). Ephemeris is
+ * dark-only: a view of space on a light theme makes no sense. Its `accent` is
+ * a hover surface and its `muted` a quiet one, not Hallmark's signal colour.
+ */
+:root {
+  --radius: 3px;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-signal);
+  --primary-foreground: var(--color-signal-ink);
+  --secondary: var(--color-paper-3);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-paper-2);
+  --muted-foreground: var(--color-ink-2);
+  --accent: var(--color-paper-3);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-error);
+  --border: var(--color-rule);
+  --input: var(--color-rule-2);
+  --ring: var(--color-focus);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply h-full overflow-y-hidden bg-space text-foreground antialiased;
+    overflow-x: clip;
+  }
+  canvas {
+    display: block;
+    outline: none;
+    touch-action: none;
+  }
+}
+
+/*
+ * The screen is a spread: the globe is the plate, framed, and the page of
+ * tables sits beside it (below it on narrow screens). The plate's size is
+ * these two variables, read by the canvas and by the chrome laid over it.
+ */
+:root {
+  --page-w: 0px;
+  --page-h: min(46dvh, 26rem);
+}
+@media (min-width: 64rem) {
+  :root {
+    --page-w: 25rem;
+    --page-h: 0px;
+  }
+}
+
+@utility plate {
+  position: fixed;
+  inset: 0 var(--page-w) var(--page-h) 0;
+}
+
+/* The page: solid Deep Indigo, ruled off from the plate. Solid, not frosted:
+   a backdrop blur over a WebGL canvas is redrawn every frame the globe moves. */
+@utility page {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: var(--page-h);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border-top: 1px solid var(--color-rule-2);
+  @media (min-width: 64rem) {
+    inset: 0 0 0 auto;
+    width: var(--page-w);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid var(--color-rule-2);
+  }
+}
+
+/* A dotted leader joining a label to its figure, as in a printed table. */
+@utility leader {
+  flex: 1 1 0%;
+  min-width: 1rem;
+  margin-inline: 0.5rem;
+  border-bottom: 1px dotted var(--color-rule-2);
+  transform: translateY(-0.3em);
+}
+
+/* Floating surfaces (menus, dialogs): the page's paper with a firm rule. */
+@utility panel {
+  @apply rounded-md border border-rule-2 bg-card text-card-foreground;
+}

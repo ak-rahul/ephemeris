@@ -1,0 +1,171 @@
+'use client';
+
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { CatalogResponse, Satellite } from '@/lib/catalog/types';
+import { decodeCatalog } from '@/lib/catalog/wire';
+import { isLowPowerDevice } from '@/lib/device';
+import { orbitOf } from '@/lib/filters';
+import type { OrbitClass } from '@/lib/orbit/elements';
+import type { Observer } from '@/lib/orbit/propagate';
+
+export interface Layers {
+  orbit: boolean;
+  groundTrack: boolean;
+  footprint: boolean;
+}
+
+interface AppState {
+  status: 'loading' | 'ready' | 'error';
+  error: string | null;
+  satellites: Satellite[];
+  byNorad: Map<number, number>;
+  categoryCounts: Record<string, number>;
+  /** Orbit band of each satellite, by index. */
+  orbits: OrbitClass[];
+  orbitCounts: Partial<Record<OrbitClass, number>>;
+  fetchedAt: string | null;
+  failedGroups: string[];
+
+  hiddenCategories: string[];
+  hiddenOrbits: OrbitClass[];
+  selected: number | null;
+  hovered: number | null;
+  follow: boolean;
+  layers: Layers;
+  observer: Observer | null;
+  /** Bloom, anti-aliasing and vignette. Off by default on phones and low-core machines. */
+  cinematic: boolean;
+
+  searchOpen: boolean;
+  locationOpen: boolean;
+
+  loadCatalog: () => Promise<void>;
+  select: (index: number | null) => void;
+  selectByNorad: (noradId: number) => boolean;
+  setHovered: (index: number | null) => void;
+  toggleCategory: (id: string) => void;
+  setHiddenCategories: (ids: string[]) => void;
+  toggleOrbit: (id: OrbitClass) => void;
+  setHiddenOrbits: (ids: OrbitClass[]) => void;
+  /** Clear every filter: all categories, all orbits. */
+  showAll: () => void;
+  setFollow: (follow: boolean) => void;
+  setLayer: (layer: keyof Layers, on: boolean) => void;
+  setObserver: (observer: Observer | null) => void;
+  setCinematic: (on: boolean) => void;
+  setSearchOpen: (open: boolean) => void;
+  setLocationOpen: (open: boolean) => void;
+}
+
+export const useApp = create<AppState>()(
+  persist(
+    (set, get) => ({
+      status: 'loading',
+      error: null,
+      satellites: [],
+      byNorad: new Map(),
+      categoryCounts: {},
+      orbits: [],
+      orbitCounts: {},
+      fetchedAt: null,
+      failedGroups: [],
+
+      hiddenCategories: [],
+      hiddenOrbits: [],
+      selected: null,
+      hovered: null,
+      follow: false,
+      layers: { orbit: true, groundTrack: true, footprint: true },
+      observer: null,
+      cinematic: defaultCinematic(),
+
+      searchOpen: false,
+      locationOpen: false,
+
+      loadCatalog: async () => {
+        set({ status: 'loading', error: null });
+        try {
+          const res = await fetch('/api/tle');
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+          const catalog = body as CatalogResponse;
+
+          const satellites = decodeCatalog(catalog);
+          const categoryCounts: Record<string, number> = {};
+          for (const s of satellites) categoryCounts[s.category] = (categoryCounts[s.category] ?? 0) + 1;
+          const orbits = satellites.map(orbitOf);
+          const orbitCounts: Partial<Record<OrbitClass, number>> = {};
+          for (const o of orbits) orbitCounts[o] = (orbitCounts[o] ?? 0) + 1;
+
+          set({
+            status: 'ready',
+            satellites,
+            byNorad: new Map(satellites.map((s) => [s.noradId, s.index])),
+            categoryCounts,
+            orbits,
+            orbitCounts,
+            fetchedAt: catalog.fetchedAt,
+            failedGroups: catalog.failedGroups,
+          });
+        } catch (err) {
+          set({ status: 'error', error: err instanceof Error ? err.message : String(err) });
+        }
+      },
+
+      select: (index) => set({ selected: index, follow: index === null ? false : get().follow }),
+
+      selectByNorad: (noradId) => {
+        const index = get().byNorad.get(noradId);
+        if (index === undefined) return false;
+        set({ selected: index });
+        return true;
+      },
+
+      setHovered: (index) => {
+        if (get().hovered !== index) set({ hovered: index });
+      },
+
+      toggleCategory: (id) =>
+        set((s) => ({
+          hiddenCategories: s.hiddenCategories.includes(id)
+            ? s.hiddenCategories.filter((c) => c !== id)
+            : [...s.hiddenCategories, id],
+        })),
+
+      setHiddenCategories: (ids) => set({ hiddenCategories: ids }),
+      toggleOrbit: (id) =>
+        set((s) => ({
+          hiddenOrbits: s.hiddenOrbits.includes(id) ? s.hiddenOrbits.filter((o) => o !== id) : [...s.hiddenOrbits, id],
+        })),
+      setHiddenOrbits: (ids) => set({ hiddenOrbits: ids }),
+      showAll: () => set({ hiddenCategories: [], hiddenOrbits: [] }),
+      setFollow: (follow) => set({ follow }),
+      setLayer: (layer, on) => set((s) => ({ layers: { ...s.layers, [layer]: on } })),
+      setObserver: (observer) => set({ observer }),
+      setCinematic: (cinematic) => set({ cinematic }),
+      setSearchOpen: (searchOpen) => set({ searchOpen }),
+      setLocationOpen: (locationOpen) => set({ locationOpen }),
+    }),
+    {
+      name: 'ephemeris-prefs',
+      version: 1,
+      partialize: (s) => ({
+        hiddenCategories: s.hiddenCategories,
+        hiddenOrbits: s.hiddenOrbits,
+        layers: s.layers,
+        observer: s.observer,
+        cinematic: s.cinematic,
+      }),
+    },
+  ),
+);
+
+function defaultCinematic(): boolean {
+  return typeof window !== 'undefined' && !isLowPowerDevice();
+}
+
+/** The selected satellite, or null. */
+export function useSelectedSatellite(): Satellite | null {
+  return useApp((s) => (s.selected === null ? null : (s.satellites[s.selected] ?? null)));
+}

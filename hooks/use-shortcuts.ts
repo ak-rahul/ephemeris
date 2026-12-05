@@ -1,0 +1,38 @@
+'use client';
+
+import { useEffect } from 'react';
+import { RATES } from '@/components/hud/TimeBar';
+import { clock } from '@/lib/clock';
+import { useApp } from '@/lib/store';
+
+function isTyping(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
+
+export function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const app = useApp.getState();
+
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !isTyping(e.target))) {
+        e.preventDefault();
+        app.setSearchOpen(!app.searchOpen);
+        return;
+      }
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Leave keys alone while a dialog is open; it handles its own.
+      if (app.searchOpen || app.locationOpen) return;
+
+      if (e.key === 'Escape') app.select(null);
+      else if (e.key === ' ' && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        clock.togglePaused();
+      } else if (e.key === 'l' || e.key === 'L') clock.goLive();
+      else if ((e.key === 'f' || e.key === 'F') && app.selected !== null) app.setFollow(!app.follow);
+      else if (/^[1-5]$/.test(e.key)) clock.setRate(RATES[Number(e.key) - 1]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}

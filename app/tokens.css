@@ -1,0 +1,132 @@
+/*
+ * Ephemeris tokens. The interface is set like an almanac: the globe is a
+ * plate, the panel beside it a page of tables. Every colour is Sanzo Wada's
+ * (A Dictionary of Color Combinations, 1933; values digitised by Matt
+ * DesLauriers), written in OKLCH. The chrome is combination 139: Deep Indigo
+ * paper, Salvia Blue for rules and the signal, Neutral Gray for quiet text;
+ * Sulpher Yellow is the ink and Pinkish Cinnamon the focus ring and the time
+ * cursor. lib/palette.ts holds the same values for WebGL.
+ *
+ * Hallmark's `muted`, `accent` and `accent-ink` roles are named `ink-3`,
+ * `signal` and `signal-ink` here: shadcn/ui already uses --color-muted and
+ * --color-accent for its own surfaces (see globals.css).
+ */
+@theme static {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 2rem;
+  --text-display-s--line-height: 1.05;
+  --text-display: 2.75rem;
+  --text-display--line-height: 1;
+  --text-figure: 2.5rem;
+  --text-figure--line-height: 1;
+  --text-section: 1.5rem;
+  --text-section--line-height: 1.1;
+  --text-title: 1rem;
+  --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Space behind everything: a shade under Deep Indigo. */
+  --color-space: oklch(12.1% 0.025 256.3);
+  /* Deep Indigo: every panel. */
+  --color-paper: oklch(19.2% 0.063 263);
+  /* Wells and hover inside a panel. */
+  --color-paper-2: oklch(24.5% 0.064 257);
+  /* Dark Tyrian Blue: pressed, selected and secondary controls. */
+  --color-paper-3: oklch(31.7% 0.06 243.1);
+  /* Sulpher Yellow. */
+  --color-ink: oklch(94% 0.055 97.3);
+  /* Neutral Gray. */
+  --color-ink-2: oklch(79.8% 0.01 212.5);
+  /* Neutral Gray stepped toward the paper, for captions that sit back. */
+  --color-ink-3: oklch(70% 0.018 230);
+  /* Rules are Salvia Blue thinned: a hairline between rows, a firmer one for
+     field edges and the plate's frame (3:1 on Deep Indigo). */
+  --color-rule: oklch(73.8% 0.047 255.7 / 0.22);
+  --color-rule-2: oklch(73.8% 0.047 255.7 / 0.65);
+  /* Salvia Blue on Deep Indigo. */
+  --color-signal: oklch(73.8% 0.047 255.7);
+  --color-signal-ink: oklch(19.2% 0.063 263);
+  /* Pinkish Cinnamon. */
+  --color-focus: oklch(81.2% 0.096 62.7);
+  /* Jasper Red and Cobalt Green. */
+  --color-error: oklch(64.3% 0.196 36.6);
+  --color-success: oklch(81% 0.082 155.2);
+
+  /* Named Wada accents for meaning on the globe and in charts. */
+  --color-wada-indigo: oklch(19.2% 0.063 263);
+  --color-wada-tyrian: oklch(31.7% 0.06 243.1);
+  --color-wada-salvia: oklch(73.8% 0.047 255.7);
+  --color-wada-cinnamon: oklch(81.2% 0.096 62.7);
+  --color-wada-grenadine: oklch(72.5% 0.148 33.4);
+  --color-wada-green: oklch(81% 0.082 155.2);
+  --color-wada-naples: oklch(92.6% 0.091 93.4);
+  --color-wada-cream: oklch(84.4% 0.126 73.9);
+  --color-wada-lilac: oklch(68% 0.087 333.3);
+
+  /* Instrument Serif for the masthead, names and the large readings, as an
+     almanac sets its heads; Instrument Sans, its companion, for everything
+     read at small sizes. */
+  --font-display: var(--font-instrument-serif), 'Iowan Old Style', Georgia, serif;
+  --font-body: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  /* One outlier role: figures in tables, which compare digit for digit. */
+  --font-outlier: var(--font-plex-mono), ui-monospace, monospace;
+  --radius-card: 2px;
+  --radius-pill: 999px;
+  --shadow-card: none;
+  --tracking-display: -0.01em;
+}
+:root {
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --container: 1440px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 144px;
+  --section-gap-l: 176px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+  --rule-hair: 1px;
+}
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+    --section-gap-l: 120px;
+  }
+}
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --section-gap-s: 56px;
+    --section-gap: 72px;
+    --section-gap-l: 96px;
+    --gap-columns: 16px;
+  }
+}
