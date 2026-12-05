@@ -2,8 +2,9 @@
 
 import { Billboard, Line } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
+import type { Line2, LineGeometry, LineSegments2 } from 'three-stdlib';
 import { useTracked, type Tracked } from '@/hooks/use-satrec';
 import { clock } from '@/lib/clock';
 import { EARTH_RADIUS_KM, MINUTE_MS, RAD } from '@/lib/orbit/constants';
@@ -11,6 +12,7 @@ import { eciToGeodetic } from 'satellite.js';
 import { eciDirToScene, eciToEcfVec, eciToScene, geoToScene, toEllipsoidScale, type Vec3 } from '@/lib/orbit/frames';
 import { gmstAt, stateAt } from '@/lib/orbit/propagate';
 import { isInEarthShadow, sunDirectionEci } from '@/lib/orbit/sun';
+import { placeholderPoints, writeStrip } from '@/lib/line-buffer';
 import { HIGHLIGHT, WADA } from '@/lib/palette';
 import { useApp, useSelectedSatellite } from '@/lib/store';
 import { SceneLabel } from './Labels';
@@ -29,42 +31,96 @@ export function scenePositionAt(tracked: Tracked, t: number, out: Vec3 = [0, 0, 
 const GROUND_LINE_KM = 20;
 
 /**
- * Sample positions over [from, to]. `frame` picks inertial (an orbit ring)
- * or the geodetic sub-satellite point (a ground track, Earth-fixed).
+ * Sample positions over [from, to] into `out` (x, y, z per point) and return
+ * how many there are. `frame` picks inertial (an orbit ring) or the geodetic
+ * sub-satellite point (a ground track, Earth-fixed).
  */
-function samplePath(tracked: Tracked, from: number, to: number, frame: 'eci' | 'ground'): Vec3[] {
-  const pts: Vec3[] = [];
+function samplePath(tracked: Tracked, from: number, to: number, frame: 'eci' | 'ground', out: Float32Array): number {
+  let n = 0;
   for (let i = 0; i <= ORBIT_SAMPLES; i++) {
     const t = from + ((to - from) * i) / ORBIT_SAMPLES;
     const s = stateAt(tracked.satrec, t);
     if (!s) continue;
     if (frame === 'eci') {
-      pts.push(eciToScene(s.r[0], s.r[1], s.r[2]));
+      eciToScene(s.r[0], s.r[1], s.r[2], scratch);
     } else {
       // The point straight below along the ellipsoid normal, not toward the Earth's centre (up to 21 km apart).
       const geo = eciToGeodetic({ x: s.r[0], y: s.r[1], z: s.r[2] }, gmstAt(t));
-      pts.push(geoToScene(geo.latitude * RAD, geo.longitude * RAD, GROUND_LINE_KM));
+      geoToScene(geo.latitude * RAD, geo.longitude * RAD, GROUND_LINE_KM, scratch);
     }
+    out[n * 3] = scratch[0];
+    out[n * 3 + 1] = scratch[1];
+    out[n * 3 + 2] = scratch[2];
+    n++;
   }
-  return pts;
+  return n;
 }
 
+const scratch: Vec3 = [0, 0, 0];
+
 /**
- * Recompute a path when simulated time has moved more than `refreshFraction`
- * of an orbit away from when it was last computed.
+ * Points each path line holds. The orbit ring draws every sample; each half
+ * of the ground track draws the samples on its side of now, plus the one
+ * they share. Stand-ins of these sizes reserve the lines' buffers, which are
+ * then written in place.
  */
-function usePath(tracked: Tracked | null, frame: 'eci' | 'ground', before: number, after: number) {
-  const [path, setPath] = useState<{ key: Tracked; t0: number; pts: Vec3[] } | null>(null);
-  const periodMs = (tracked?.elements.periodMin ?? 90) * MINUTE_MS;
+const ALL_POINTS = ORBIT_SAMPLES + 1;
+const HALF_POINTS = ORBIT_SAMPLES / 2 + 1;
+const ALL_PLACEHOLDER = placeholderPoints(ALL_POINTS);
+const HALF_PLACEHOLDER = placeholderPoints(HALF_POINTS);
+
+type LineRef = RefObject<Line2 | LineSegments2 | null>;
+/** The part of the sampled path a line draws: all of it, or the part before or after now. */
+type PathPart = 'all' | 'before' | 'after';
+
+/**
+ * Keep path lines up to date without React: the path is resampled when
+ * simulated time has moved a 24th of an orbit since the last time (or the
+ * satellite or a line changed), and written into the lines' GPU buffers in
+ * place. At an hour a second this runs some 16 times a second.
+ */
+function useLivePath(
+  tracked: Tracked | null,
+  frame: 'eci' | 'ground',
+  before: number,
+  after: number,
+  parts: readonly [PathPart] | readonly [PathPart, PathPart],
+): [LineRef, LineRef] {
+  const first: LineRef = useRef(null);
+  const second: LineRef = useRef(null);
+  const points = useMemo(() => new Float32Array((ORBIT_SAMPLES + 1) * 3), []);
+  const last = useRef<{ tracked: Tracked | null; t0: number; geometries: unknown[] }>({ tracked: null, t0: 0, geometries: [] });
 
   useFrame(() => {
     if (!tracked) return;
     const t = clock.now();
-    const stale = !path || path.key !== tracked || Math.abs(t - path.t0) > periodMs / 24;
-    if (stale) setPath({ key: tracked, t0: t, pts: samplePath(tracked, t - before * periodMs, t + after * periodMs, frame) });
+    const periodMs = tracked.elements.periodMin * MINUTE_MS;
+    const lines = [first, second];
+    const geometries = parts.map((_, i) => lines[i].current?.geometry ?? null);
+    const l = last.current;
+    const fresh =
+      l.tracked === tracked && Math.abs(t - l.t0) <= periodMs / 24 && geometries.every((g, i) => g === l.geometries[i]);
+    if (fresh) return;
+    last.current = { tracked, t0: t, geometries };
+
+    const n = samplePath(tracked, t - before * periodMs, t + after * periodMs, frame, points);
+    // "Now" sits at the sample in proportion to the time before it.
+    const split = Math.round((n - 1) * (before / (before + after)));
+    for (const [i, part] of parts.entries()) {
+      const obj = lines[i].current;
+      if (!obj) continue;
+      const from = part === 'after' ? split : 0;
+      const to = part === 'before' ? split + 1 : n;
+      obj.visible = writeStrip(
+        obj.geometry as LineGeometry,
+        points.subarray(from * 3),
+        to - from,
+        part === 'all' ? ALL_POINTS : HALF_POINTS,
+      );
+    }
   });
 
-  return path?.key === tracked ? path : null;
+  return [first, second];
 }
 
 /** Camera distance below which the 3D model replaces the marker. */
@@ -125,7 +181,7 @@ export function SelectedInSpace() {
   const frame = useRef<LocalFrame | null>(null);
   const valid = useRef(false);
   const isClose = useRef(false);
-  const orbit = usePath(tracked, 'eci', 0.5, 0.5);
+  const [orbitLine] = useLivePath(tracked, 'eci', 0.5, 0.5, ['all']);
   const kind = tracked ? modelKindFor(tracked.sat.noradId, tracked.sat.category, tracked.elements.orbitClass) : 'generic';
   const nasa = tracked ? nasaModelFor(tracked.sat.noradId) : null;
 
@@ -207,8 +263,8 @@ export function SelectedInSpace() {
       <lineSegments geometry={nadir}>
         <lineBasicMaterial color={HIGHLIGHT} transparent opacity={0.45} />
       </lineSegments>
-      {showOrbit && orbit && orbit.pts.length > 1 && (
-        <Line points={orbit.pts} color={HIGHLIGHT} lineWidth={1.4} transparent opacity={0.55} />
+      {showOrbit && (
+        <Line ref={orbitLine} points={ALL_PLACEHOLDER} color={HIGHLIGHT} lineWidth={1.4} transparent opacity={0.55} />
       )}
       <SceneLabel
         key={tracked.sat.index}
@@ -231,7 +287,7 @@ export function SelectedOnGround() {
   const layers = useApp((s) => s.layers);
   const footprint = useRef<THREE.LineLoop>(null);
   // One orbit behind (dim) and one ahead (bright) of the satellite.
-  const track = usePath(tracked, 'ground', 1, 1);
+  const [pastLine, nextLine] = useLivePath(tracked, 'ground', 1, 1, ['before', 'after']);
 
   const footprintGeometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -273,14 +329,13 @@ export function SelectedOnGround() {
   });
 
   if (!tracked) return null;
-  const half = track ? Math.floor(track.pts.length / 2) : 0;
 
   return (
     <>
-      {layers.groundTrack && track && track.pts.length > 2 && (
+      {layers.groundTrack && (
         <>
-          <Line points={track.pts.slice(0, half + 1)} color={HIGHLIGHT} lineWidth={1} transparent opacity={0.22} />
-          <Line points={track.pts.slice(half)} color={HIGHLIGHT} lineWidth={1.6} transparent opacity={0.8} />
+          <Line ref={pastLine} points={HALF_PLACEHOLDER} color={HIGHLIGHT} lineWidth={1} transparent opacity={0.22} />
+          <Line ref={nextLine} points={HALF_PLACEHOLDER} color={HIGHLIGHT} lineWidth={1.6} transparent opacity={0.8} />
         </>
       )}
       <lineLoop ref={footprint} geometry={footprintGeometry}>

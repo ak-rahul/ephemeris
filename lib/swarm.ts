@@ -2,6 +2,7 @@
 
 import { clock } from './clock';
 import { MU_SCENE } from './orbit/constants';
+import { KeplerSet } from './orbit/kepler';
 import type { Omm } from './orbit/omm';
 import type { WorkerRequest, WorkerResponse } from './worker/protocol';
 
@@ -9,14 +10,26 @@ interface Base {
   time: number;
   positions: Float32Array;
   velocities: Float32Array;
+  /** The same states as ellipses, built the first time they are needed. */
+  kepler?: KeplerSet;
 }
+
+/**
+ * Seconds from an SGP4 answer within which a polynomial is good enough
+ * (under half a kilometre in low orbit). Further out, as when time runs at
+ * an hour a second, it would bend off the orbit by tens to hundreds of
+ * kilometres, and every fresh answer would snap the dots back: positions
+ * then follow each object's ellipse instead.
+ */
+const POLYNOMIAL_LIMIT_S = 60;
 
 /**
  * Positions of every catalogued satellite, kept current every frame.
  *
  * The worker runs full SGP4 a few times per second; between answers each
  * position is extrapolated with p + v*dt + a*dt^2/2 using point-mass gravity,
- * which stays within ~1 km for a minute of simulated time in low orbit.
+ * which stays within ~1 km for a minute of simulated time in low orbit, and
+ * along its Keplerian ellipse beyond that.
  * `positions` is handed straight to the GPU and read by picking and the
  * "overhead now" list.
  */
@@ -98,6 +111,7 @@ export class Swarm {
     const p0 = base.positions;
     const v0 = base.velocities;
     const out = this.positions;
+    const kepler = Math.abs(dt) > POLYNOMIAL_LIMIT_S ? (base.kepler ??= new KeplerSet(p0, v0, MU_SCENE)) : null;
 
     for (let o = 0; o < out.length; o += 3) {
       const x = p0[o];
@@ -106,6 +120,10 @@ export class Swarm {
       const r2 = x * x + y * y + z * z;
       if (r2 < 0.25) {
         out[o] = out[o + 1] = out[o + 2] = 0;
+        continue;
+      }
+      if (kepler?.isClosed(o / 3)) {
+        kepler.positionAt(o / 3, dt, out, o);
         continue;
       }
       const g = -MU_SCENE / (r2 * Math.sqrt(r2));

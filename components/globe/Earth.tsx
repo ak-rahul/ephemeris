@@ -59,7 +59,7 @@ const earthVertex = /* glsl */ `
 `;
 
 // Texture values are used as-is (sRGB in, sRGB out) so the day side keeps the
-// look of the source imagery. Values above 1.0 (city lights, glint) are
+// look of the source imagery. Values above 1.0 (the brightest city lights) are
 // deliberately HDR: the bloom pass picks up only those.
 const earthFragment = /* glsl */ `
   uniform sampler2D uDay;
@@ -106,11 +106,18 @@ const earthFragment = /* glsl */ `
     float lights = texture2D(uNight, vUv).r;
     color += vec3(1.0, 0.72, 0.4) * lights * lights * 1.6 * (1.0 - smoothstep(-0.22, 0.04, ndl));
 
-    // Sun glint on open water: a tight core just over 1.0 (a touch of bloom) in a soft sheen.
-    // Brighter, it bloomed into a disc that read as a second Sun on the surface.
+    // Sun glint: sunlight off a wind-roughened sea, as seen from orbit a broad
+    // silvery sheen rather than a point. The facets are spread as in the
+    // Beckmann model (rms slope 0.2) and reflect by Fresnel's law (2% head-on).
+    // It stays below the bloom threshold: a mirror-sharp HDR core bloomed into
+    // a white bulb that slid over the ocean as the globe turned. Faded at the
+    // limb, where Fresnel would otherwise draw it out into a bright streak.
     vec3 h = normalize(uSunDir + v);
-    float spec = pow(max(dot(n, h), 0.0), 600.0) * 0.5 + pow(max(dot(n, h), 0.0), 40.0) * 0.08;
-    color += vec3(1.0, 0.9, 0.75) * spec * water * dayMix;
+    float nh = max(dot(n, h), 1e-3);
+    float slope = exp(-(1.0 - nh * nh) / (nh * nh * 0.04));
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
+    float glint = slope * min(fresnel * 9.0, 0.5) * smoothstep(0.05, 0.4, dot(n, v)) * smoothstep(0.0, 0.25, ndl);
+    color = max(color, min(color + vec3(0.84, 0.87, 0.9) * glint * water, vec3(0.9)));
 
     // Atmospheric haze toward the limb: sunlight scattered blue by day, nothing at night.
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);

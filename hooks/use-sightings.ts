@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Satellite } from '@/lib/catalog/types';
 import { clock } from '@/lib/clock';
 import { MINUTE_MS } from '@/lib/orbit/constants';
+import { standardMagnitude } from '@/lib/orbit/magnitude';
 import type { Observer } from '@/lib/orbit/propagate';
 import {
   isLandmark,
@@ -55,6 +56,7 @@ export function useSightings(satellites: Satellite[], observer: Observer | null,
           index: s.index,
           omm: s.omm,
           durationMs: isLandmark(s) ? LANDMARK_LOOKAHEAD_MS : SIGHTING_WINDOW_MS,
+          standardMag: standardMagnitude(s.noradId),
         })),
     [satellites],
   );

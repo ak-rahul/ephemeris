@@ -27,6 +27,8 @@ export interface Sighting {
   /** Index into the catalog. */
   index: number;
   pass: Pass;
+  /** The brightest it gets while visible (estimated), where the object's brightness is known. */
+  magnitude?: number;
 }
 
 /** The crewed stations and Hubble. */

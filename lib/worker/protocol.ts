@@ -19,8 +19,11 @@ export type WorkerResponse =
 export interface SightingsRequest {
   observer: Observer;
   start: number;
-  /** Catalog index, elements and search length of each satellite, most important first. */
-  candidates: { index: number; omm: Omm; durationMs: number }[];
+  /**
+   * Catalog index, elements and search length of each satellite, most
+   * important first, with its standard magnitude where one is known.
+   */
+  candidates: { index: number; omm: Omm; durationMs: number; standardMag?: number }[];
 }
 
 export interface SightingsResponse {

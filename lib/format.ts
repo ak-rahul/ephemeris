@@ -48,16 +48,19 @@ export function formatUtc(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 }
 
-export function formatLocalTime(ms: number, withSeconds = false): string {
+/** Clock time, in `timeZone` if given, else the browser's own zone. */
+export function formatLocalTime(ms: number, withSeconds = false, timeZone?: string): string {
   return new Date(ms).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
     ...(withSeconds ? { second: '2-digit' } : {}),
+    timeZone,
   });
 }
 
-export function formatLocalDay(ms: number): string {
-  return new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+/** "Sat, Dec 5", in `timeZone` if given, else the browser's own zone. */
+export function formatLocalDay(ms: number, timeZone?: string): string {
+  return new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', timeZone });
 }
 
 /** "Saturday 5 December", in the reader's own order. */

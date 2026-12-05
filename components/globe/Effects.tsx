@@ -4,7 +4,7 @@ import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessi
 
 /**
  * Cinematic pass: bloom on HDR light sources only (the Sun, city lights,
- * sun glint, brightest satellites; everything else stays below the 1.0
+ * brightest satellites; everything else, sun glint included, stays below the 1.0
  * threshold), SMAA edge smoothing and a soft vignette.
  */
 export function Effects() {

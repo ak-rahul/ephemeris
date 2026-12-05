@@ -1,15 +1,18 @@
 'use client';
 
-import { Eye, RefreshCw } from 'lucide-react';
+import { CalendarPlus, Eye, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useSimTime } from '@/hooks/use-clock';
+import { usePassZone } from '@/hooks/use-observer-zone';
 import { sightingsStart, useSightings } from '@/hooks/use-sightings';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
 import { clock } from '@/lib/clock';
 import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/format';
+import { downloadPassIcs } from '@/lib/ics';
+import { formatMagnitude } from '@/lib/orbit/magnitude';
 import { MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
 import { isLandmark, SIGHTING_WINDOW_MS, type Sighting } from '@/lib/tonight';
@@ -35,6 +38,7 @@ export function Tonight() {
   // Window start, fixed until the user refreshes, so rows do not move while being read.
   const [start, setStart] = useState(() => sightingsStart(observer));
   const { sightings, done, error } = useSightings(satellites, observer, start);
+  const { zone, note } = usePassZone();
   // Rows stay put while the list is read; ones already over are dimmed, not removed.
   const now = useSimTime(15_000);
 
@@ -89,6 +93,7 @@ export function Tonight() {
         <span aria-live="polite">
           {done ? `${shown.length} ${shown.length === 1 ? 'pass' : 'passes'}` : 'Calculating…'}
           {scope === 'all' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
+          {note && `, ${note}`}
         </span>
         <Button
           variant="ghost"
@@ -122,7 +127,8 @@ export function Tonight() {
                 >
                   {satellites[next.index].name}
                 </button>{' '}
-                on {formatLocalDay(seenFrom(next))} at <span className="font-mono">{formatLocalTime(seenFrom(next))}</span>.
+                on {formatLocalDay(seenFrom(next), zone)} at{' '}
+                <span className="font-mono">{formatLocalTime(seenFrom(next), false, zone)}</span>.
               </p>
             )}
           </div>
@@ -135,7 +141,8 @@ export function Tonight() {
             <SightingRow
               key={`${s.index}-${s.pass.rise.time}`}
               sighting={s}
-              newDay={i === 0 || formatLocalDay(seenFrom(s)) !== formatLocalDay(seenFrom(shown[i - 1]))}
+              newDay={i === 0 || formatLocalDay(seenFrom(s), zone) !== formatLocalDay(seenFrom(shown[i - 1]), zone)}
+              zone={zone}
               over={(s.pass.visibleUntil ?? s.pass.set.time) < now}
               onSelect={() => select(s.index)}
             />
@@ -155,16 +162,20 @@ function SightingRow({
   sighting,
   newDay,
   over,
+  zone,
   onSelect,
 }: {
   sighting: Sighting;
   newDay: boolean;
   /** The pass has already ended. */
   over: boolean;
+  /** Time zone for the times; undefined for the browser's own. */
+  zone: string | undefined;
   onSelect: () => void;
 }) {
   const sat = useApp((s) => s.satellites[sighting.index]);
-  const { pass } = sighting;
+  const observer = useApp((s) => s.observer);
+  const { pass, magnitude } = sighting;
   const from = seenFrom(sighting);
   const until = pass.visibleUntil ?? pass.set.time;
   const category = sat ? CATEGORY_BY_ID.get(sat.category) : undefined;
@@ -172,39 +183,55 @@ function SightingRow({
 
   return (
     <li>
-      {newDay && <div className="pt-3 font-display text-base italic text-ink-2">{formatLocalDay(from)}</div>}
-      <button
-        type="button"
-        onClick={onSelect}
-        className={cn(
-          'w-full rounded-sm border-b border-rule px-1 py-2 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring',
-          over && 'opacity-45',
-        )}
-      >
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-2.5 text-sm">
-            <span className="size-2.5 shrink-0 translate-y-px" style={{ background: category?.color }} aria-hidden />
-            <span className={cn('truncate', isLandmark(sat) && 'font-medium')}>{sat.name}</span>
-          </span>
-          <span className="shrink-0 font-mono text-sm tabular-nums">{formatLocalTime(from)}</span>
-        </div>
-        <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-5 text-xs text-ink-3">
-          <span>
-            Max <span className="font-mono text-foreground">{pass.peak.elevationDeg.toFixed(0)}°</span>{' '}
-            {compass(pass.peak.azimuthDeg)}
-          </span>
-          <span>
-            {compass(pass.rise.azimuthDeg)} to {compass(pass.set.azimuthDeg)}
-          </span>
-          {over ? (
-            <span>over</span>
-          ) : (
-            <span className="text-wada-green">
-              {until - from < 30_000 ? 'briefly visible' : `visible ${formatDuration((until - from) / 1000)}`}
+      {newDay && <div className="pt-3 font-display text-base italic text-ink-2">{formatLocalDay(from, zone)}</div>}
+      <div className={cn('flex items-stretch border-b border-rule', over && 'opacity-45')}>
+        <button
+          type="button"
+          onClick={onSelect}
+          className="min-w-0 flex-1 rounded-sm px-1 py-2 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2.5 text-sm">
+              <span className="size-2.5 shrink-0 translate-y-px" style={{ background: category?.color }} aria-hidden />
+              <span className={cn('truncate', isLandmark(sat) && 'font-medium')}>{sat.name}</span>
             </span>
-          )}
-        </div>
-      </button>
+            <span className="shrink-0 font-mono text-sm tabular-nums">{formatLocalTime(from, false, zone)}</span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-5 text-xs text-ink-3">
+            <span>
+              Max <span className="font-mono text-foreground">{pass.peak.elevationDeg.toFixed(0)}°</span>{' '}
+              {compass(pass.peak.azimuthDeg)}
+            </span>
+            <span>
+              {compass(pass.rise.azimuthDeg)} to {compass(pass.set.azimuthDeg)}
+            </span>
+            {magnitude !== undefined && (
+              <span title="Estimated brightest magnitude: lower is brighter; Venus is about −4">
+                mag <span className="font-mono text-foreground">{formatMagnitude(magnitude)}</span>
+              </span>
+            )}
+            {over ? (
+              <span>over</span>
+            ) : (
+              <span className="text-wada-green">
+                {until - from < 30_000 ? 'briefly visible' : `visible ${formatDuration((until - from) / 1000)}`}
+              </span>
+            )}
+          </div>
+        </button>
+        {observer && !over && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="my-auto size-8 shrink-0 text-ink-3 hover:text-ink"
+            aria-label={`Add the ${sat.name} pass at ${formatLocalTime(from, false, zone)} to your calendar`}
+            title="Add to calendar"
+            onClick={() => downloadPassIcs(sat, pass, observer)}
+          >
+            <CalendarPlus className="size-3.5" />
+          </Button>
+        )}
+      </div>
     </li>
   );
 }

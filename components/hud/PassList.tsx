@@ -5,11 +5,13 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
+import { usePassZone } from '@/hooks/use-observer-zone';
 import type { Tracked } from '@/hooks/use-satrec';
 import { clock } from '@/lib/clock';
 import { DAY_MS, MINUTE_MS } from '@/lib/orbit/constants';
-import { passFileName, passToIcs } from '@/lib/ics';
+import { downloadPassIcs } from '@/lib/ics';
 import { compass, formatDuration, formatKm, formatLocalDay, formatLocalTime, formatRelative } from '@/lib/format';
+import { formatMagnitude, peakMagnitude, standardMagnitude } from '@/lib/orbit/magnitude';
 import { passTrack, predictPasses, type Pass, type PassPoint, type TrackPoint } from '@/lib/orbit/passes';
 import type { Observer } from '@/lib/orbit/propagate';
 import { useApp } from '@/lib/store';
@@ -25,6 +27,7 @@ const VISIBILITY = {
 export function PassList({ tracked }: { tracked: Tracked }) {
   const observer = useApp((s) => s.observer);
   const setLocationOpen = useApp((s) => s.setLocationOpen);
+  const { zone, note } = usePassZone();
   // Window start, fixed until the user refreshes, so the list does not jump while open.
   const [start, setStart] = useState(() => Math.floor(clock.now() / MINUTE_MS) * MINUTE_MS);
 
@@ -50,7 +53,9 @@ export function PassList({ tracked }: { tracked: Tracked }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between border-b border-rule-2 pb-1 text-xs text-ink-3">
-        <span>Next {days} days, peaks above 10°</span>
+        <span>
+          Next {days} days, peaks above 10°{note && `, ${note}`}
+        </span>
         <Button
           variant="ghost"
           size="icon"
@@ -70,7 +75,7 @@ export function PassList({ tracked }: { tracked: Tracked }) {
       ) : (
         <ol>
           {passes.map((p) => (
-            <PassRow key={p.rise.time} pass={p} tracked={tracked} observer={observer} />
+            <PassRow key={p.rise.time} pass={p} tracked={tracked} observer={observer} zone={zone} />
           ))}
         </ol>
       )}
@@ -78,8 +83,21 @@ export function PassList({ tracked }: { tracked: Tracked }) {
   );
 }
 
-function PassRow({ pass, tracked, observer }: { pass: Pass; tracked: Tracked; observer: Observer }) {
+interface RowProps {
+  pass: Pass;
+  tracked: Tracked;
+  observer: Observer;
+  /** Time zone for the times; undefined for the browser's own. */
+  zone: string | undefined;
+}
+
+function PassRow({ pass, tracked, observer, zone }: RowProps) {
   const [open, setOpen] = useState(false);
+  const standard = standardMagnitude(tracked.sat.noradId);
+  const magnitude = useMemo(
+    () => (standard === undefined ? null : peakMagnitude(tracked.satrec, observer, standard, pass)),
+    [standard, tracked, observer, pass],
+  );
   const v = VISIBILITY[pass.visibility];
   const Icon = v.icon;
 
@@ -93,11 +111,11 @@ function PassRow({ pass, tracked, observer }: { pass: Pass; tracked: Tracked; ob
         <CollapsibleTrigger className="w-full rounded-sm px-1 py-2.5 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-display text-base italic text-ink-2">{formatLocalDay(pass.rise.time)}</div>
+              <div className="font-display text-base italic text-ink-2">{formatLocalDay(pass.rise.time, zone)}</div>
               <div className="whitespace-nowrap font-mono text-sm font-medium tabular-nums">
-                {pass.inProgressAtStart ? 'now' : formatLocalTime(pass.rise.time)}
+                {pass.inProgressAtStart ? 'now' : formatLocalTime(pass.rise.time, false, zone)}
                 {' – '}
-                {pass.continuesAfterEnd ? '…' : formatLocalTime(pass.set.time)}
+                {pass.continuesAfterEnd ? '…' : formatLocalTime(pass.set.time, false, zone)}
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -119,18 +137,25 @@ function PassRow({ pass, tracked, observer }: { pass: Pass; tracked: Tracked; ob
               </span>
             )}
             <span>{pass.continuesAfterEnd ? 'always above horizon' : formatDuration(pass.durationS)}</span>
+            {magnitude !== null && (
+              <span title="Estimated brightest magnitude: lower is brighter; Venus is about −4">
+                mag <span className="font-mono text-foreground">{formatMagnitude(magnitude)}</span>
+              </span>
+            )}
             {pass.visibility === 'visible' && pass.visibleFrom && !pass.inProgressAtStart && (
               <span className="text-wada-green">look up {formatRelative(pass.visibleFrom, clock.now())}</span>
             )}
           </div>
         </CollapsibleTrigger>
-        <CollapsibleContent>{open && <PassDetails pass={pass} tracked={tracked} observer={observer} />}</CollapsibleContent>
+        <CollapsibleContent>
+          {open && <PassDetails pass={pass} tracked={tracked} observer={observer} zone={zone} />}
+        </CollapsibleContent>
       </Collapsible>
     </li>
   );
 }
 
-function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked; observer: Observer }) {
+function PassDetails({ pass, tracked, observer, zone }: RowProps) {
   const track = useMemo(() => passTrack(tracked.satrec, observer, pass), [tracked, observer, pass]);
   const peak = track.reduce<TrackPoint | undefined>((a, p) => (!a || p.elevationDeg > a.elevationDeg ? p : a), undefined);
   const rows: [string, PassPoint][] = [
@@ -141,7 +166,7 @@ function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked
 
   return (
     <div className="space-y-3 border-t border-rule px-1 pb-3 pt-3">
-      {!pass.continuesAfterEnd && <SkyPlot track={track} peak={peak} />}
+      {!pass.continuesAfterEnd && <SkyPlot track={track} peak={peak} zone={zone} />}
       <table className="w-full text-xs">
         <thead className="text-ink-3">
           <tr>
@@ -165,7 +190,7 @@ function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked
               <th scope="row" className="py-0.5 text-left font-sans font-normal text-ink-3">
                 {label}
               </th>
-              <td className="text-right">{formatLocalTime(p.time, true)}</td>
+              <td className="text-right">{formatLocalTime(p.time, true, zone)}</td>
               <td className="text-right">{Math.max(0, p.elevationDeg).toFixed(0)}°</td>
               <td className="text-right">
                 {p.azimuthDeg.toFixed(0)}° {compass(p.azimuthDeg)}
@@ -178,7 +203,7 @@ function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked
         <p>Closest approach {formatKm(pass.peak.rangeKm)}</p>
         {pass.visibleFrom && pass.visibleUntil && (
           <p className="text-wada-green">
-            Visible from {formatLocalTime(pass.visibleFrom)} to {formatLocalTime(pass.visibleUntil)}
+            Visible from {formatLocalTime(pass.visibleFrom, false, zone)} to {formatLocalTime(pass.visibleUntil, false, zone)}
           </p>
         )}
       </div>
@@ -188,7 +213,7 @@ function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked
           Watch on the globe
         </Button>
         {!pass.continuesAfterEnd && (
-          <Button variant="outline" size="sm" onClick={() => downloadPass(tracked, pass, observer)}>
+          <Button variant="outline" size="sm" onClick={() => downloadPassIcs(tracked.sat, pass, observer)}>
             <CalendarPlus />
             Add to calendar
           </Button>
@@ -196,16 +221,4 @@ function PassDetails({ pass, tracked, observer }: { pass: Pass; tracked: Tracked
       </div>
     </div>
   );
-}
-
-/** Save the pass as an .ics file, which every calendar app opens. */
-function downloadPass({ sat }: Tracked, pass: Pass, observer: Observer) {
-  const blob = new Blob([passToIcs(sat, pass, observer)], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = passFileName(sat.name, pass);
-  a.click();
-  // Revoke on the next task: some browsers start the download only after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

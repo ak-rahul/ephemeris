@@ -39,7 +39,16 @@ function runs(track: TrackPoint[]): { kind: Kind; points: TrackPoint[] }[] {
 }
 
 /** Polar sky chart of one pass: where to look, and which part can be seen. */
-export function SkyPlot({ track, peak }: { track: TrackPoint[]; peak: TrackPoint | undefined }) {
+export function SkyPlot({
+  track,
+  peak,
+  zone,
+}: {
+  track: TrackPoint[];
+  peak: TrackPoint | undefined;
+  /** Time zone for the times in the title; undefined for the browser's own. */
+  zone?: string;
+}) {
   if (track.length < 2) return null;
   const first = track[0];
   const last = track.at(-1)!;
@@ -120,7 +129,7 @@ export function SkyPlot({ track, peak }: { track: TrackPoint[]; peak: TrackPoint
         <circle cx={sx} cy={sy} r={3} className="fill-foreground" />
         {peakXY && <circle cx={peakXY[0]} cy={peakXY[1]} r={2.5} className="fill-none stroke-foreground" />}
         <ArrowHead from={track.at(-2)!} to={last} />
-        <title>{`Rises ${formatLocalTime(first.time)}, sets ${formatLocalTime(last.time)}`}</title>
+        <title>{`Rises ${formatLocalTime(first.time, false, zone)}, sets ${formatLocalTime(last.time, false, zone)}`}</title>
       </svg>
       <figcaption className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-3">
         {kinds.has('visible') && <Legend kind="visible" label="Visible" />}

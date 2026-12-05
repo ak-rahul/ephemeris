@@ -1,5 +1,7 @@
 'use client';
 
+// First: three's console must be routed before the canvas creates its clock.
+import '@/lib/three-console';
 import { Canvas } from '@react-three/fiber';
 import { lazy, Suspense, useState } from 'react';
 import { toast } from 'sonner';

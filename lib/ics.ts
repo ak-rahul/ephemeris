@@ -78,6 +78,18 @@ export function passToIcs(sat: { name: string; noradId: number }, pass: Pass, ob
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
+/** Save a pass as an .ics file, which every calendar app opens. Browser only. */
+export function downloadPassIcs(sat: { name: string; noradId: number }, pass: Pass, observer: Observer) {
+  const blob = new Blob([passToIcs(sat, pass, observer)], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = passFileName(sat.name, pass);
+  a.click();
+  // Revoke on the next task: some browsers start the download only after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 /** A file name for the event: iss-zarya-pass-20261205-1830.ics */
 export function passFileName(name: string, pass: Pass): string {
   const slug =

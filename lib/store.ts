@@ -34,6 +34,8 @@ interface AppState {
   follow: boolean;
   layers: Layers;
   observer: Observer | null;
+  /** IANA time zone at the observer, once looked up. Pass times are shown in it. */
+  observerZone: string | null;
   /** Bloom, anti-aliasing and vignette. Off by default on phones and low-core machines. */
   cinematic: boolean;
 
@@ -53,6 +55,7 @@ interface AppState {
   setFollow: (follow: boolean) => void;
   setLayer: (layer: keyof Layers, on: boolean) => void;
   setObserver: (observer: Observer | null) => void;
+  setObserverZone: (zone: string | null) => void;
   setCinematic: (on: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   setLocationOpen: (open: boolean) => void;
@@ -78,6 +81,7 @@ export const useApp = create<AppState>()(
       follow: false,
       layers: { orbit: true, groundTrack: true, footprint: true },
       observer: null,
+      observerZone: null,
       cinematic: defaultCinematic(),
 
       searchOpen: false,
@@ -142,7 +146,8 @@ export const useApp = create<AppState>()(
       showAll: () => set({ hiddenCategories: [], hiddenOrbits: [] }),
       setFollow: (follow) => set({ follow }),
       setLayer: (layer, on) => set((s) => ({ layers: { ...s.layers, [layer]: on } })),
-      setObserver: (observer) => set({ observer }),
+      setObserver: (observer) => set({ observer, observerZone: null }),
+      setObserverZone: (observerZone) => set({ observerZone }),
       setCinematic: (cinematic) => set({ cinematic }),
       setSearchOpen: (searchOpen) => set({ searchOpen }),
       setLocationOpen: (locationOpen) => set({ locationOpen }),
@@ -155,6 +160,7 @@ export const useApp = create<AppState>()(
         hiddenOrbits: s.hiddenOrbits,
         layers: s.layers,
         observer: s.observer,
+        observerZone: s.observerZone,
         cinematic: s.cinematic,
       }),
     },

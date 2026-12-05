@@ -6,10 +6,12 @@ import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useClockState, useSimClock } from '@/hooks/use-clock';
+import { usePassZone } from '@/hooks/use-observer-zone';
 import { clock } from '@/lib/clock';
-import { formatLongDay, formatUtc, splitLocalTime } from '@/lib/format';
+import { formatLocalTime, formatLongDay, formatUtc, splitLocalTime } from '@/lib/format';
 import { HOUR_MS, MINUTE_MS } from '@/lib/orbit/constants';
 import { rulerTicks } from '@/lib/time-ruler';
+import { zoneAbbreviation } from '@/lib/time-zone';
 import { cn } from '@/lib/utils';
 
 export const RATES = [1, 10, 60, 600, 3600];
@@ -34,6 +36,8 @@ export function TimeBar() {
   const { rate, paused, live } = useClockState();
   const offsetH = Math.max(-SCRUB_HOURS, Math.min(SCRUB_HOURS, (now - real) / HOUR_MS));
   const { figures, period } = splitLocalTime(now);
+  // The big clock keeps this device's time; pass times keep the location's. When the two differ, show both.
+  const { zone } = usePassZone();
 
   return (
     <div className="pointer-events-auto">
@@ -99,7 +103,17 @@ export function TimeBar() {
               {live ? 'Live' : 'Back to now'}
             </Button>
           </div>
-          <p className="hidden font-mono text-xs tabular-nums text-ink-3 sm:block">{formatUtc(now)}</p>
+          <p className="hidden font-mono text-xs tabular-nums text-ink-3 sm:block">
+            {zone && (
+              <>
+                <span className="text-ink-2">
+                  {formatLocalTime(now, false, zone)} {zoneAbbreviation(zone, now)}
+                </span>{' '}
+                at your location ·{' '}
+              </>
+            )}
+            {formatUtc(now)}
+          </p>
         </div>
       </div>
 
