@@ -56,7 +56,9 @@ export function Ephemeris() {
 
   useEffect(() => {
     if (failedGroups.length) {
-      toast.warning('Some satellite groups could not be refreshed', { description: failedGroups.join(', ') });
+      toast.warning('Some categories are incomplete', {
+        description: `${failedGroups.join(', ')}: CelesTrak did not answer. Try again later.`,
+      });
     }
   }, [failedGroups]);
 

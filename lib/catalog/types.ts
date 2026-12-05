@@ -44,7 +44,7 @@ export interface CatalogResponse {
   source: string;
   categories: string[];
   satellites: WireSatellite[];
-  /** CelesTrak groups or files that failed on the last refresh, if any. */
+  /** Labels of categories with a CelesTrak group that could not be loaded, if any. */
   failedGroups: string[];
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOES_16, ISS_2008 } from '@/lib/orbit/fixtures';
 import type { Omm } from '@/lib/orbit/omm';
-import { catalogSources, mergeCatalog, parseSource, type SourceData } from './celestrak';
+import { catalogSources, failedCategories, mergeCatalog, parseSource, type SourceData } from './celestrak';
 import { CATEGORIES } from './groups';
 import { decodeCatalog } from './wire';
 
@@ -44,6 +44,16 @@ describe('catalogSources', () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain('gp:active');
     expect(keys).toContain('sup:starlink');
+  });
+});
+
+describe('failedCategories', () => {
+  it('names each category that lost a GP group, once and in display order', () => {
+    expect(failedCategories([gp('starlink'), gp('galileo'), gp('gps-ops')])).toEqual(['Navigation', 'Starlink']);
+  });
+
+  it('ignores supplemental files, whose categories still load from public elements', () => {
+    expect(failedCategories([sup('starlink'), sup('iss')])).toEqual([]);
   });
 });
 

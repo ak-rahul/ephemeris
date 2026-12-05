@@ -20,6 +20,9 @@ export const CATALOG_TTL_MS = 2 * 60 * 60 * 1000;
 /** Serve a stale copy for up to a week if CelesTrak is unreachable or throttling us. */
 const STALE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** After a refresh fails outright, wait this long before asking CelesTrak again. */
+const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+
 /**
  * A supplemental element set loses its edge over the public one once it is
  * much older: past this, the newer public element set is used instead.
@@ -143,6 +146,16 @@ function supplementalInfo(raw: Record<string, unknown>, file: string): Supplemen
 }
 
 /**
+ * Labels of the categories that lost a GP group, for telling the user what is
+ * missing. Supplemental files are left out: without one, the category still
+ * loads, from the public element sets.
+ */
+export function failedCategories(failed: SourceFile[]): string[] {
+  const groups = new Set(failed.filter((f) => f.kind === 'gp').map((f) => f.name));
+  return CATEGORIES.filter((c) => c.groups.some((g) => groups.has(g))).map((c) => c.label);
+}
+
+/**
  * Merge downloaded files into the catalog: categories by priority, standard
  * elements replaced by supplemental ones where those are not stale.
  */
@@ -186,50 +199,63 @@ export async function buildCatalog(): Promise<CatalogResponse> {
   const results = await Promise.allSettled(sources.map(fetchSource));
 
   const data = new Map<string, SourceData>();
-  const failedGroups: string[] = [];
+  const failed: SourceFile[] = [];
   let oldest = Date.now();
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') {
       data.set(key(sources[i]), r.value);
       oldest = Math.min(oldest, r.value.at);
     } else {
-      failedGroups.push(key(sources[i]));
+      failed.push(sources[i]);
       console.warn(`[catalog] ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
     }
   });
 
   const satellites = mergeCatalog(data);
-  if (satellites.length === 0) throw new Error(`CelesTrak unavailable (${failedGroups.join(', ')})`);
+  if (satellites.length === 0) throw new Error(`CelesTrak unavailable (${failed.map(key).join(', ')})`);
 
   return {
     fetchedAt: new Date(oldest).toISOString(),
     source: 'CelesTrak (celestrak.org)',
     categories: CATEGORIES.map((c) => c.id),
     satellites,
-    failedGroups,
+    failedGroups: failedCategories(failed),
   };
 }
 
 let cached: { at: number; data: CatalogResponse } | null = null;
 let inflight: Promise<CatalogResponse> | null = null;
 
-/**
- * Catalog with a per-instance memory cache. If a refresh fails, the last good
- * catalog is served rather than an error.
- */
-export async function getCatalog(): Promise<CatalogResponse> {
-  if (cached && Date.now() - cached.at < CATALOG_TTL_MS) return cached.data;
+function refresh(): Promise<CatalogResponse> {
   inflight ??= buildCatalog()
     .then((data) => {
       cached = { at: Date.now(), data };
       return data;
     })
     .catch((err) => {
-      if (cached) return cached.data;
-      throw err;
+      if (!cached) throw err;
+      // Keep the last good catalog, and do not retry on every request while CelesTrak is down.
+      cached = { ...cached, at: Date.now() - CATALOG_TTL_MS + RETRY_AFTER_FAILURE_MS };
+      return cached.data;
     })
     .finally(() => {
       inflight = null;
     });
+  return inflight;
+}
+
+/**
+ * Catalog with a per-instance memory cache. Once a catalog has been built,
+ * requests never wait on CelesTrak: an expired copy is served at once while
+ * a refresh runs in the background (see `catalogRefresh`).
+ */
+export async function getCatalog(): Promise<CatalogResponse> {
+  if (!cached) return refresh();
+  if (Date.now() - cached.at >= CATALOG_TTL_MS) void refresh();
+  return cached.data;
+}
+
+/** The background refresh under way, if any, so the route can keep it alive after responding. */
+export function catalogRefresh(): Promise<unknown> | null {
   return inflight;
 }
