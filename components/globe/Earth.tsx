@@ -116,7 +116,7 @@ const earthFragment = /* glsl */ `
     float nh = max(dot(n, h), 1e-3);
     float slope = exp(-(1.0 - nh * nh) / (nh * nh * 0.04));
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
-    float glint = slope * min(fresnel * 9.0, 0.5) * smoothstep(0.05, 0.4, dot(n, v)) * smoothstep(0.0, 0.25, ndl);
+    float glint = slope * min(fresnel * 14.0, 0.6) * smoothstep(0.05, 0.4, dot(n, v)) * smoothstep(0.0, 0.25, ndl);
     color = max(color, min(color + vec3(0.84, 0.87, 0.9) * glint * water, vec3(0.9)));
 
     // Atmospheric haze toward the limb: sunlight scattered blue by day, nothing at night.

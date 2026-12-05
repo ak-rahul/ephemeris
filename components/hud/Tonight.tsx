@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useSimTime } from '@/hooks/use-clock';
+import { useClockState, useSimClock } from '@/hooks/use-clock';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import { sightingsStart, useSightings } from '@/hooks/use-sightings';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
@@ -15,7 +15,7 @@ import { downloadPassIcs } from '@/lib/ics';
 import { formatMagnitude } from '@/lib/orbit/magnitude';
 import { MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
-import { isLandmark, SIGHTING_WINDOW_MS, type Sighting } from '@/lib/tonight';
+import { isLandmark, SIGHTING_WINDOW_MS, staleReason, type Sighting } from '@/lib/tonight';
 import { cn } from '@/lib/utils';
 
 type Scope = 'landmarks' | 'all';
@@ -28,6 +28,14 @@ let lastScope: Scope = 'landmarks';
 
 /** When a sighting can first be seen. */
 const seenFrom = (s: Sighting) => s.pass.visibleFrom ?? s.pass.rise.time;
+/** When a sighting stops being visible. */
+const seenUntil = (s: Sighting) => s.pass.visibleUntil ?? s.pass.set.time;
+
+const STALE_MESSAGE = {
+  before: 'The clock is set before this list starts.',
+  after: 'The clock has run past this list.',
+  over: 'Every pass in this list is over.',
+} as const;
 
 /** The night's naked-eye passes: when to go out, where to look, and what will cross. */
 export function Tonight() {
@@ -40,7 +48,9 @@ export function Tonight() {
   const { sightings, done, error } = useSightings(satellites, observer, start);
   const { zone, note } = usePassZone();
   // Rows stay put while the list is read; ones already over are dimmed, not removed.
-  const now = useSimTime(15_000);
+  // Read more often while time runs fast or is scrubbed, so the list is seen to go stale promptly.
+  const { live } = useClockState();
+  const { now, refresh } = useSimClock(live ? 15_000 : 1_000);
 
   const shown = useMemo(
     () =>
@@ -57,6 +67,12 @@ export function Tonight() {
     () => sightings.find((s) => seenFrom(s) >= start + SIGHTING_WINDOW_MS && satellites[s.index]),
     [sightings, satellites, start],
   );
+
+  const stale = done ? staleReason(start, now, shown.map(seenUntil)) : null;
+  const recalculate = () => {
+    setStart(Math.floor(clock.now() / MINUTE_MS) * MINUTE_MS);
+    refresh();
+  };
 
   if (!observer) return null;
 
@@ -95,21 +111,30 @@ export function Tonight() {
           {scope === 'all' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
           {note && `, ${note}`}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label="Recalculate from current time"
-          onClick={() => setStart(Math.floor(clock.now() / MINUTE_MS) * MINUTE_MS)}
-        >
+        <Button variant="ghost" size="icon" className="size-7" aria-label="Recalculate from current time" onClick={recalculate}>
           <RefreshCw className="size-3.5" />
         </Button>
       </div>
 
+      {stale && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-sm border border-wada-cinnamon/60 px-3 py-2 text-sm text-ink-2">
+          <span>{STALE_MESSAGE[stale]}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={recalculate}
+            className="rounded-sm border-wada-cinnamon bg-transparent text-wada-cinnamon dark:bg-transparent"
+          >
+            Recalculate from {formatLocalDay(now, zone)}, {formatLocalTime(now, false, zone)}
+          </Button>
+        </div>
+      )}
+
       {error && <p className="text-sm text-ink-2">Passes could not be calculated: {error}</p>}
 
       {shown.length === 0 ? (
-        done ? (
+        // An empty list for a window the clock has left says nothing about the night: only the banner shows.
+        stale ? null : done ? (
           <div className="space-y-2 py-4 text-sm text-ink-2">
             <p className="flex items-start gap-2">
               <Eye className="mt-0.5 size-4 shrink-0" />
@@ -143,7 +168,7 @@ export function Tonight() {
               sighting={s}
               newDay={i === 0 || formatLocalDay(seenFrom(s), zone) !== formatLocalDay(seenFrom(shown[i - 1]), zone)}
               zone={zone}
-              over={(s.pass.visibleUntil ?? s.pass.set.time) < now}
+              over={seenUntil(s) < now}
               onSelect={() => select(s.index)}
             />
           ))}
@@ -177,7 +202,7 @@ function SightingRow({
   const observer = useApp((s) => s.observer);
   const { pass, magnitude } = sighting;
   const from = seenFrom(sighting);
-  const until = pass.visibleUntil ?? pass.set.time;
+  const until = seenUntil(sighting);
   const category = sat ? CATEGORY_BY_ID.get(sat.category) : undefined;
   if (!sat) return null;
 

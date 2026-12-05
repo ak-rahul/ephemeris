@@ -31,6 +31,19 @@ export interface Sighting {
   magnitude?: number;
 }
 
+/**
+ * Why a sightings list computed from `start` no longer answers "what can I
+ * see from now?", or null while it still does: the clock has been set before
+ * it starts, or has run past its window, or every pass in it is over
+ * (`ends`: when each listed pass stops being visible).
+ */
+export function staleReason(start: number, now: number, ends: readonly number[]): 'before' | 'after' | 'over' | null {
+  if (now < start) return 'before';
+  if (now >= start + SIGHTING_WINDOW_MS) return 'after';
+  if (ends.length > 0 && ends.every((end) => end < now)) return 'over';
+  return null;
+}
+
 /** The crewed stations and Hubble. */
 export function isLandmark(sat: Pick<Satellite, 'noradId'>): boolean {
   return LANDMARKS.has(sat.noradId);

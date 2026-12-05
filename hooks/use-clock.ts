@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { clock, type ClockSnapshot } from '@/lib/clock';
 
 const serverSnapshot: ClockSnapshot = { rate: 1, paused: false, live: true };
@@ -13,22 +13,23 @@ export function useClockState(): ClockSnapshot {
 /**
  * Simulated and wall-clock time, re-read every `intervalMs` and whenever the
  * clock is changed. The UI does not need 60 fps updates, so panels poll
- * instead of re-rendering every frame.
+ * instead of re-rendering every frame. `refresh` re-reads them at once, for a
+ * panel that acts on the time and must not then compare against a stale one.
  */
-export function useSimClock(intervalMs = 250): { now: number; real: number } {
+export function useSimClock(intervalMs = 250): { now: number; real: number; refresh: () => void } {
   const [time, setTime] = useState(() => ({ now: clock.now(), real: Date.now() }));
+  const refresh = useCallback(() => setTime({ now: clock.now(), real: Date.now() }), []);
 
   useEffect(() => {
-    const tick = () => setTime({ now: clock.now(), real: Date.now() });
-    const id = setInterval(tick, intervalMs);
-    const unsubscribe = clock.subscribe(tick);
+    const id = setInterval(refresh, intervalMs);
+    const unsubscribe = clock.subscribe(refresh);
     return () => {
       clearInterval(id);
       unsubscribe();
     };
-  }, [intervalMs]);
+  }, [intervalMs, refresh]);
 
-  return time;
+  return { ...time, refresh };
 }
 
 /** Simulated time, ms since the Unix epoch. See useSimClock. */

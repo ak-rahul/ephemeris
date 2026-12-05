@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { RATES } from '@/components/hud/TimeBar';
+import { RATES } from '@/lib/rates';
 import { clock } from '@/lib/clock';
 import { useApp } from '@/lib/store';
 

@@ -3,7 +3,7 @@ import { ISS_2008 } from './orbit/fixtures';
 import { ommToSatrec } from './orbit/omm';
 import { DAY_MS } from './orbit/constants';
 import type { Pass } from './orbit/passes';
-import { isLandmark, isNakedEyeCandidate, orderSightings, visiblePasses, type Sighting } from './tonight';
+import { isLandmark, isNakedEyeCandidate, orderSightings, staleReason, visiblePasses, type Sighting } from './tonight';
 
 function pass(peakTime: number, peakAz: number, visibleFrom = peakTime - 120_000): Pass {
   const p = (time: number, azimuthDeg: number) => ({ time, azimuthDeg, elevationDeg: 0 });
@@ -87,5 +87,32 @@ describe('visiblePasses', () => {
       expect(p.visibleFrom).toBeGreaterThanOrEqual(p.rise.time);
       expect(p.visibleUntil).toBeLessThanOrEqual(p.set.time);
     }
+  });
+});
+
+describe('staleReason', () => {
+  const start = Date.UTC(2026, 11, 5, 18, 0);
+  const ends = [start + 2 * 3_600_000, start + 5 * 3_600_000];
+
+  it('is null while the clock is inside the window and a pass is still to come', () => {
+    expect(staleReason(start, start, ends)).toBeNull();
+    expect(staleReason(start, start + 3 * 3_600_000, ends)).toBeNull();
+  });
+
+  it('notices the clock set before the list starts', () => {
+    expect(staleReason(start, start - 60_000, ends)).toBe('before');
+  });
+
+  it('notices the clock run past the window', () => {
+    expect(staleReason(start, start + DAY_MS, ends)).toBe('after');
+    expect(staleReason(start, start + DAY_MS, [])).toBe('after');
+  });
+
+  it('notices when every pass is over', () => {
+    expect(staleReason(start, start + 6 * 3_600_000, ends)).toBe('over');
+  });
+
+  it('does not call an empty night over', () => {
+    expect(staleReason(start, start + 6 * 3_600_000, [])).toBeNull();
   });
 });
