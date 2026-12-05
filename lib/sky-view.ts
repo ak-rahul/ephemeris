@@ -22,18 +22,30 @@ const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /**
  * The view through a phone's back camera from its orientation (W3C
  * DeviceOrientation: alpha about the vertical, measured from north, beta
- * front-to-back tilt, gamma left-to-right, degrees), held in portrait. The
- * rotation is Rz(alpha)·Rx(beta)·Ry(gamma); the camera looks down the
- * device's −z, and the top of the screen is its +y.
+ * front-to-back tilt, gamma left-to-right, degrees). The rotation is
+ * Rz(alpha)·Rx(beta)·Ry(gamma); the camera looks down the device's −z.
+ * `screenDeg` is the screen's own turn (screen.orientation.angle: 0 upright,
+ * 90 turned a quarter anticlockwise into landscape): the top of the picture
+ * is the device's +y turned back by it, the device's right edge at 90.
  */
-export function basisFromOrientation(alpha: number, beta: number, gamma: number): ViewBasis {
+export function basisFromOrientation(alpha: number, beta: number, gamma: number, screenDeg = 0): ViewBasis {
   const [cA, sA] = [Math.cos(alpha * DEG), Math.sin(alpha * DEG)];
   const [cB, sB] = [Math.cos(beta * DEG), Math.sin(beta * DEG)];
   const [cG, sG] = [Math.cos(gamma * DEG), Math.sin(gamma * DEG)];
-  const up: Vec3 = [-sA * cB, cA * cB, sB];
+  const [cS, sS] = [Math.cos(screenDeg * DEG), Math.sin(screenDeg * DEG)];
+  // The device's x and y axes on the local axes: the first two columns of the rotation.
+  const x: Vec3 = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG];
+  const y: Vec3 = [-sA * cB, cA * cB, sB];
   const z: Vec3 = [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG];
+  const up: Vec3 = [sS * x[0] + cS * y[0], sS * x[1] + cS * y[1], sS * x[2] + cS * y[2]];
   const forward: Vec3 = [-z[0], -z[1], -z[2]];
   return { forward, up, right: cross(forward, up) };
+}
+
+/** The screen's turn from upright, degrees, where the browser says (0 otherwise). */
+export function screenAngle(): number {
+  const angle = globalThis.screen?.orientation?.angle;
+  return typeof angle === 'number' ? angle : 0;
 }
 
 /** The view looking toward a bearing and elevation, level (no roll): for dragging on a screen without sensors. */

@@ -120,7 +120,7 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
                     {formatLocalDay(a.time, zone)}, {formatLocalTime(a.time, false, zone)}
                   </span>
                   <span className="w-16 shrink-0 text-right font-mono text-xs tabular-nums text-wada-cinnamon">
-                    {a.distanceKm < 10 ? a.distanceKm.toFixed(1) : Math.round(a.distanceKm)} km
+                    {a.distanceKm.toFixed(1)} km
                   </span>
                 </button>
               </li>

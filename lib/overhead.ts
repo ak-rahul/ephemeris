@@ -1,13 +1,16 @@
 import { DEG, RAD } from './orbit/constants';
-import { geodeticUp, geoToScene } from './orbit/frames';
+import { eciDirToScene, geodeticUp, geoToScene } from './orbit/frames';
 import type { Observer } from './orbit/propagate';
 import { gmstAt } from './orbit/propagate';
+import { isInEarthShadow, sunDirectionEci } from './orbit/sun';
 import type { Swarm } from './swarm';
 
 export interface Overhead {
   index: number;
   elevationDeg: number;
   azimuthDeg: number;
+  /** In sunlight, and so can be seen against a dark sky; in Earth's shadow it cannot. */
+  sunlit: boolean;
 }
 
 /**
@@ -30,6 +33,8 @@ export function satellitesOverhead(swarm: Swarm, observer: Observer, t: number, 
   const north = [up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]];
 
   const sinMin = Math.sin(minElevationDeg * DEG);
+  const sun = eciDirToScene(sunDirectionEci(t));
+  const here: [number, number, number] = [0, 0, 0];
   const p = swarm.positions;
   const out: Overhead[] = [];
 
@@ -45,10 +50,14 @@ export function satellitesOverhead(swarm: Swarm, observer: Observer, t: number, 
     if (u < sinMin) continue;
     const e = dx * east[0] + dy * east[1] + dz * east[2];
     const n = dx * north[0] + dy * north[1] + dz * north[2];
+    here[0] = p[k];
+    here[1] = p[k + 1];
+    here[2] = p[k + 2];
     out.push({
       index: i,
       elevationDeg: Math.asin(u) * RAD,
       azimuthDeg: (((Math.atan2(e, n) * RAD) % 360) + 360) % 360,
+      sunlit: !isInEarthShadow(here, sun, 1),
     });
   }
   return out.sort((a, b) => b.elevationDeg - a.elevationDeg);

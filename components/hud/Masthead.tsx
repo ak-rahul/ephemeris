@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRealTime } from '@/hooks/use-clock';
 import { useInstallPrompt } from '@/hooks/use-install-prompt';
 import { pendingAlerts } from '@/lib/alerts';
@@ -59,6 +59,14 @@ export function Masthead() {
     if (await savePicture(moment, name)) toast.success('Picture saved', { description: pictureName(moment) });
     else toast.error('Could not take a picture of the globe');
   };
+  const [moreOpen, setMoreOpen] = useState(false);
+  // On a phone, Help is read inside the More menu.
+  const [moreHelp, setMoreHelp] = useState(false);
+  const extras = [
+    { label: 'Sky view', title: 'The sky as seen from here: hold your phone up to it', run: () => void openSkyView() },
+    { label: 'Picture', title: 'Save the globe as a picture', run: () => void picture() },
+    ...(install ? [{ label: 'Install', title: 'Install Ephemeris as an app', run: () => void install() }] : []),
+  ];
 
   return (
     <header className="pointer-events-auto w-fit max-w-full">
@@ -137,25 +145,60 @@ export function Masthead() {
             </PopoverContent>
           </Popover>
         )}
-        <Button
-          variant="ghost"
-          className={TOOL}
-          onClick={() => void openSkyView()}
-          title="The sky as seen from here: hold your phone up to it"
-        >
-          Sky view
-        </Button>
-        <Button variant="ghost" className={TOOL} onClick={() => void picture()} title="Save the globe as a picture">
-          Picture
-        </Button>
-        {install && (
-          <Button variant="ghost" className={TOOL} onClick={() => void install()} title="Install Ephemeris as an app">
-            Install
+        {extras.map((tool) => (
+          <Button
+            key={tool.label}
+            variant="ghost"
+            className={cn(TOOL, 'hidden sm:inline-flex')}
+            onClick={tool.run}
+            title={tool.title}
+          >
+            {tool.label}
           </Button>
-        )}
+        ))}
+        {/* On a phone the line has room for the main tools only; the rest wait behind one more. */}
+        <Popover
+          open={moreOpen}
+          onOpenChange={(open) => {
+            setMoreOpen(open);
+            setMoreHelp(false);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <Button variant="ghost" className={cn(TOOL, 'sm:hidden')}>
+              More
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            collisionPadding={12}
+            className={cn('flex flex-col items-start gap-1', moreHelp ? 'w-80' : 'w-56 p-2')}
+          >
+            {moreHelp ? (
+              <ShortcutsHelp />
+            ) : (
+              [...extras, { label: 'Help', title: 'How to use Ephemeris', run: () => setMoreHelp(true), stays: true }].map(
+                (tool) => (
+                  <Button
+                    key={tool.label}
+                    variant="ghost"
+                    className={cn(TOOL, 'h-auto w-full flex-col items-start gap-0 py-1.5 text-left')}
+                    onClick={() => {
+                      if (!('stays' in tool)) setMoreOpen(false);
+                      tool.run();
+                    }}
+                  >
+                    {tool.label}
+                    <span className="whitespace-normal text-xs text-ink-3">{tool.title}</span>
+                  </Button>
+                ),
+              )
+            )}
+          </PopoverContent>
+        </Popover>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" className={TOOL}>
+            <Button variant="ghost" className={cn(TOOL, 'hidden sm:inline-flex')}>
               Help
             </Button>
           </PopoverTrigger>

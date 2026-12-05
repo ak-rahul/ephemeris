@@ -2,6 +2,7 @@ import type { Satellite } from './catalog/types';
 import { DAY_MS } from './orbit/constants';
 import { predictPasses, type Pass } from './orbit/passes';
 import type { Observer, SatRec } from './orbit/propagate';
+import { starlinkTrains } from './trains';
 
 /**
  * What most people go out to see: the two crewed stations and Hubble, by
@@ -83,4 +84,17 @@ export function orderSightings(sightings: Sighting[]): Sighting[] {
     if (!twin) kept.push(s);
   }
   return kept.sort((a, b) => (a.pass.visibleFrom ?? a.pass.rise.time) - (b.pass.visibleFrom ?? b.pass.rise.time));
+}
+
+/**
+ * The satellites whose passes the sightings list is reckoned from, the
+ * stations and Hubble first: the naked-eye candidates, and a Starlink train
+ * followed through the satellite in its middle (the rest fly the same path
+ * minutes either side).
+ */
+export function sightingCandidates(satellites: readonly Satellite[], start: number): Satellite[] {
+  const leads = new Set(starlinkTrains(satellites, start).map((t) => t.lead));
+  return satellites
+    .filter((s) => isNakedEyeCandidate(s) || leads.has(s.index))
+    .sort((a, b) => Number(isLandmark(b)) - Number(isLandmark(a)));
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Satellite } from './catalog/types';
 import { decaying, launchId, recentLaunches } from './lately';
 import { ISS_2008 } from './orbit/fixtures';
+import { sightingCandidates } from './tonight';
 import { circularSpan, starlinkTrains } from './trains';
 
 const EPOCH = '2026-12-01T00:00:00.000000';
@@ -103,6 +104,15 @@ describe('starlinkTrains', () => {
     expect(starlinkTrains(launch('2026-200', 20, 18), t)).toEqual([]);
     expect(starlinkTrains(launch('2026-201', 20, 1, 1), t)).toEqual([]);
     expect(starlinkTrains(launch('2026-202', 5, 1), t)).toEqual([]);
+  });
+
+  it('puts a train on the sightings list through its lead alone, after the stations', () => {
+    const train = launch('2026-260', 12, 2);
+    const loose = launch('2026-261', 12, 20);
+    const iss = { ...sat({}, 'stations'), noradId: 25544 };
+    const bright = sat({}, 'bright');
+    const list = sightingCandidates([bright, ...train, ...loose, iss], Date.parse('2026-12-01T00:00:00Z'));
+    expect(list.map((s) => s.index)).toEqual([iss.index, bright.index, train[6].index]);
   });
 
   it('only counts Starlink', () => {

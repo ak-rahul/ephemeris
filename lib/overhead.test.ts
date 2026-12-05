@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eciToScene } from './orbit/frames';
 import { ISS_2008, GOES_16 } from './orbit/fixtures';
-import { gmstAt, lookAnglesFromEci, stateAt, type Observer } from './orbit/propagate';
+import { gmstAt, lookAnglesFromEci, stateAt, telemetryAt, type Observer } from './orbit/propagate';
 import { ommEpochMs, ommToSatrec, type Omm } from './orbit/omm';
 import { satellitesOverhead } from './overhead';
 import type { Swarm } from './swarm';
@@ -26,6 +26,22 @@ describe('satellitesOverhead', () => {
     const exact = lookAnglesFromEci(miami, s.r, gmstAt(t));
     expect(Math.abs(hit.elevationDeg - exact.elevationDeg)).toBeLessThan(0.01);
     expect(Math.abs(hit.azimuthDeg - exact.azimuthDeg)).toBeLessThan(0.01);
+  });
+
+  it('says whether each is sunlit, as the exact telemetry does', () => {
+    const t0 = ommEpochMs(ISS_2008.omm);
+    const satrec = ommToSatrec(ISS_2008.omm)!;
+    const seen = new Set<boolean>();
+    // Over one orbit, from wherever the station is overhead: in sunlight for part of it and in shadow for the rest.
+    for (let m = 0; m < 92; m += 4) {
+      const t = t0 + m * 60_000;
+      const sub = telemetryAt(satrec, t)!;
+      const below: Observer = { latDeg: sub.latDeg, lonDeg: sub.lonDeg, altKm: 0 };
+      const [hit] = satellitesOverhead(fakeSwarm([ISS_2008], t), below, t, 0);
+      expect(hit.sunlit).toBe(sub.sunlit);
+      seen.add(hit.sunlit);
+    }
+    expect([...seen].sort()).toEqual([false, true]);
   });
 
   it('only lists satellites above the minimum elevation', () => {

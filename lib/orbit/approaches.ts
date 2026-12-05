@@ -16,6 +16,21 @@ export const APPROACH_KM = 25;
 const STEP_MS = 30_000;
 /** A sampled minimum below this is looked at closely: the true one may be far smaller between samples. */
 const COARSE_KM = 300;
+/** Earth's gravitational parameter, km³/s², and radius, km, as SGP4 uses them (WGS-72). */
+const MU = 398600.8;
+const RE = 6378.135;
+
+/**
+ * The fastest an object goes, km/s: at its perigee, by vis-viva. Two
+ * objects close on each other no faster than the sum of theirs.
+ */
+export function topSpeedKmS(satrec: SatRec): number {
+  const a = satrec.a * RE;
+  const rp = a * (1 - satrec.ecco);
+  const v = Math.sqrt(MU * (2 / rp - 1 / a));
+  // An escape-speed bound if the elements are odd.
+  return Number.isFinite(v) && v > 0 ? v : 11.2;
+}
 
 /**
  * Objects whose range of heights overlaps the target's, within the
@@ -77,6 +92,8 @@ function refine(a: SatRec, b: SatRec, lo: number, hi: number): { time: number; d
  * `durationMs` of `start`, for those coming within APPROACH_KM, closest
  * first. The target is sampled once; each other object is sampled every
  * 30 s, and every sampled minimum under 300 km is refined to the true one.
+ * Samples that cannot be under 300 km, given how far apart the two were at
+ * the last one and how fast they can close, are not taken.
  */
 export function closeApproaches(
   target: SatRec,
@@ -93,14 +110,22 @@ export function closeApproaches(
   const theirs = new Float64Array(3);
   const d = new Float64Array(steps);
   const found: Approach[] = [];
+  const myTop = topSpeedKmS(target);
   others.forEach((other, n) => {
-    for (let i = 0; i < steps; i++) {
+    // Far apart, the two cannot come within the coarse distance for a while: those samples are skipped,
+    // as each would only be found too far. Most pairs are thousands of kilometres apart most of the time.
+    const closing = (myTop + topSpeedKmS(other.satrec)) * (STEP_MS / 1000);
+    for (let i = 0; i < steps;) {
       if (!ok[i] || !position(other.satrec, start + i * STEP_MS, theirs, 0)) {
-        d[i] = Infinity;
+        d[i++] = Infinity;
         continue;
       }
       const k = i * 3;
-      d[i] = Math.hypot(mine[k] - theirs[0], mine[k + 1] - theirs[1], mine[k + 2] - theirs[2]);
+      const at = Math.hypot(mine[k] - theirs[0], mine[k + 1] - theirs[1], mine[k + 2] - theirs[2]);
+      d[i] = at;
+      const skip = Math.max(1, Math.floor((at - COARSE_KM) / closing));
+      for (let j = 1; j < skip && i + j < steps; j++) d[i + j] = Infinity;
+      i += skip;
     }
     let best: Approach | null = null;
     for (let i = 0; i < steps; i++) {

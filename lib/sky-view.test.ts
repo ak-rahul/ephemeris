@@ -11,6 +11,19 @@ describe('sky view', () => {
     close(b.right, [1, 0, 0]);
   });
 
+  it('keeps the sky upright with the phone turned into landscape', () => {
+    // Turned a quarter anticlockwise, held up facing north: the right edge to the sky, the top pointing west.
+    const portrait = basisFromOrientation(90, 0, -90);
+    close(portrait.forward, [0, 1, 0]);
+    close(portrait.up, [-1, 0, 0]);
+    const b = basisFromOrientation(90, 0, -90, 90);
+    close(b.forward, [0, 1, 0]);
+    close(b.up, [0, 0, 1]);
+    close(b.right, [1, 0, 0]);
+    // And upright in portrait, a screen angle of 0 changes nothing.
+    close(basisFromOrientation(30, 70, 10, 0).up, basisFromOrientation(30, 70, 10).up);
+  });
+
   it('turns the view west as alpha grows, and up as the phone tilts back', () => {
     expect(lookOf(basisFromOrientation(90, 90, 0)).azimuthDeg).toBeCloseTo(270, 6);
     expect(lookOf(basisFromOrientation(0, 135, 0)).elevationDeg).toBeCloseTo(45, 6);

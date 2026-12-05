@@ -8,13 +8,12 @@ import { standardMagnitude } from '@/lib/orbit/magnitude';
 import type { Observer } from '@/lib/orbit/propagate';
 import {
   isLandmark,
-  isNakedEyeCandidate,
   LANDMARK_LOOKAHEAD_MS,
   orderSightings,
+  sightingCandidates,
   SIGHTING_WINDOW_MS,
   type Sighting,
 } from '@/lib/tonight';
-import { starlinkTrains } from '@/lib/trains';
 import type { SightingsRequest, SightingsResponse } from '@/lib/worker/protocol';
 
 export interface SightingsState {
@@ -48,20 +47,12 @@ function keptFor(satellites: Satellite[], observer: Observer | null, start: numb
  */
 export function useSightings(satellites: Satellite[], observer: Observer | null, start: number): SightingsState {
   const candidates = useMemo(() => {
-    // A Starlink train is followed through the satellite in its middle; the rest fly the same path minutes either side.
-    const leads = new Set(starlinkTrains(satellites, start).map((t) => t.lead));
-    return (
-      satellites
-        .filter((s) => isNakedEyeCandidate(s) || leads.has(s.index))
-        // Stations and Hubble first: they are what most people look for, so they arrive in the first batch.
-        .sort((a, b) => Number(isLandmark(b)) - Number(isLandmark(a)))
-        .map((s) => ({
-          index: s.index,
-          omm: s.omm,
-          durationMs: isLandmark(s) ? LANDMARK_LOOKAHEAD_MS : SIGHTING_WINDOW_MS,
-          standardMag: standardMagnitude(s.noradId),
-        }))
-    );
+    return sightingCandidates(satellites, start).map((s) => ({
+      index: s.index,
+      omm: s.omm,
+      durationMs: isLandmark(s) ? LANDMARK_LOOKAHEAD_MS : SIGHTING_WINDOW_MS,
+      standardMag: standardMagnitude(s.noradId),
+    }));
   }, [satellites, start]);
   // Each result is tagged with the inputs it answers, so a stale one is never shown for new inputs.
   const [result, setResult] = useState<{ for: object; state: SightingsState } | null>(null);

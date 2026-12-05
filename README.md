@@ -34,6 +34,8 @@ _Plate I. The station at four hundred kilometres, over Patagonia._
 |        _read the sky_ | the Moon and planets beside each pass, the clouds forecast, a sky view to hold up |
 |              _lately_ | new launches, what is coming down, near misses in the next day                    |
 
+<sub>[_the guide_](docs/guide.md) &nbsp;·&nbsp; [_how it works_](docs/how-it-works.md)</sub>
+
 </div>
 
 ---

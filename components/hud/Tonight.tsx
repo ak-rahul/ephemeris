@@ -18,7 +18,7 @@ import { cloudCoverAt, cloudWords } from '@/lib/clouds';
 import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/format';
 import { downloadPassIcs } from '@/lib/ics';
 import { formatMagnitude } from '@/lib/orbit/magnitude';
-import { skyObjects, visibleSkyObjects } from '@/lib/sky';
+import { darkSkyFrom, skyObjects, visibleSkyObjects } from '@/lib/sky';
 import { MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
 import { isLandmark, SIGHTING_WINDOW_MS, staleReason, type Sighting } from '@/lib/tonight';
@@ -73,8 +73,14 @@ export function Tonight() {
       }),
     [sightings, satellites, scope, start, trains],
   );
-  // The Moon and planets up when the first pass begins: the bright points a reader may take for a satellite.
-  const skyAt = shown.length ? seenFrom(shown[0]) : null;
+  // The Moon and planets up when the first pass begins (the bright points a reader may take for a satellite),
+  // or once the sky is dark when nothing passes: something to look at all the same.
+  const firstPass = shown.length ? seenFrom(shown[0]) : null;
+  const darkAt = useMemo(
+    () => (observer && done && firstPass === null ? darkSkyFrom(observer, start) : null),
+    [observer, done, firstPass, start],
+  );
+  const skyAt = firstPass ?? darkAt;
   const planets = useMemo(
     () => (observer && skyAt !== null ? visibleSkyObjects(skyObjects(observer, skyAt)) : []),
     [observer, skyAt],
@@ -161,7 +167,8 @@ export function Tonight() {
 
       {!stale && skyAt !== null && planets.length > 0 && (
         <p className="text-xs text-ink-3">
-          Also up at {formatLocalTime(skyAt, false, zone)}:{' '}
+          {firstPass !== null ? 'Also up at' : darkAt === start ? 'Up at' : 'Up once it is dark, at'}{' '}
+          {formatLocalTime(skyAt, false, zone)}:{' '}
           {planets.map((p, i) => (
             <span key={p.name}>
               {i > 0 && ' · '}

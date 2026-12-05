@@ -13,6 +13,7 @@ import {
   basisFromOrientation,
   lookOf,
   project,
+  screenAngle,
   skyVector,
   type ViewBasis,
 } from '@/lib/sky-view';
@@ -24,6 +25,15 @@ import { sunPositionEciKm } from '@/lib/orbit/sun';
 
 const FOV_DEG = 60;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** Degrees an arrow key turns the view; with Shift, a finer step. */
+const KEY_STEP_DEG = 10;
+/** The sky is dark enough to see satellites by when the Sun is this far below the horizon (civil dusk). */
+const DARK_SUN_DEG = -6;
+
+/** A look set by hand: any bearing, and from just below the horizon to just short of straight up. */
+function levelLook(azimuthDeg: number, elevationDeg: number) {
+  return { azimuthDeg: ((azimuthDeg % 360) + 360) % 360, elevationDeg: Math.max(-10, Math.min(89, elevationDeg)) };
+}
 
 type OrientationWithCompass = DeviceOrientationEvent & { webkitCompassHeading?: number };
 type PermissionRequester = { requestPermission?: () => Promise<'granted' | 'denied'> };
@@ -54,13 +64,23 @@ export function SkyView() {
   const observer = useApp((s) => s.observer);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [sensor, setSensor] = useState(false);
+  const sensorOn = useRef(false);
   const basis = useRef<ViewBasis>(basisFromLook(180, 30));
   const look = useRef({ azimuthDeg: 180, elevationDeg: 30 });
   const drawn = useRef<{ x: number; y: number; index: number }[]>([]);
 
+  // Escape closes; without a sensor, the arrow keys look around as dragging does.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return setOpen(false);
+      const turn = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!turn || sensorOn.current) return;
+      e.preventDefault();
+      const step = e.shiftKey ? KEY_STEP_DEG / 5 : KEY_STEP_DEG;
+      look.current = levelLook(look.current.azimuthDeg + turn[0] * step, look.current.elevationDeg + turn[1] * step);
+      basis.current = basisFromLook(look.current.azimuthDeg, look.current.elevationDeg);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, setOpen]);
@@ -75,7 +95,8 @@ export function SkyView() {
       if (typeof e.webkitCompassHeading === 'number') alpha = alphaFromHeading(e.webkitCompassHeading);
       else if (isAbsolute || e.absolute) alpha = e.alpha;
       if (alpha === null) return;
-      basis.current = basisFromOrientation(alpha, e.beta, e.gamma);
+      basis.current = basisFromOrientation(alpha, e.beta, e.gamma, screenAngle());
+      sensorOn.current = true;
       setSensor(true);
     };
     const onAbsolute = (e: Event) => {
@@ -88,6 +109,7 @@ export function SkyView() {
     return () => {
       window.removeEventListener('deviceorientationabsolute', onAbsolute);
       window.removeEventListener('deviceorientation', onRelative);
+      sensorOn.current = false;
     };
   }, [open]);
 
@@ -163,8 +185,10 @@ export function SkyView() {
         if (p) ctx.fillText(label, p.x, p.y + 20);
       });
 
-      // Satellites: a dot each, named if they are the ones people look for.
+      // Satellites: a dot each, named if they are the ones people look for. In a dark sky,
+      // those in Earth's shadow cannot be seen and are drawn faint.
       const { satellites, selected } = useApp.getState();
+      const dark = sun.elevationDeg < DARK_SUN_DEG;
       const hits: { x: number; y: number; index: number }[] = [];
       ctx.font = `12px ${sans}`;
       ctx.textAlign = 'left';
@@ -174,14 +198,16 @@ export function SkyView() {
         const sat = satellites[s.index];
         if (!sat) continue;
         const named = isLandmark(sat) || s.index === selected;
+        ctx.globalAlpha = dark && !s.sunlit ? 0.3 : 1;
         ctx.fillStyle = CATEGORY_BY_ID.get(sat.category)?.color ?? ink;
         ctx.beginPath();
         ctx.arc(p.x, p.y, named ? 4 : 2, 0, Math.PI * 2);
         ctx.fill();
         if (named) {
           ctx.fillStyle = s.index === selected ? cinnamon : ink;
-          ctx.fillText(sat.name, p.x + 7, p.y + 4);
+          ctx.fillText(dark && !s.sunlit ? `${sat.name} (in shadow)` : sat.name, p.x + 7, p.y + 4);
         }
+        ctx.globalAlpha = 1;
         hits.push({ x: p.x, y: p.y, index: s.index });
       }
       drawn.current = hits;
@@ -244,10 +270,10 @@ export function SkyView() {
     const move = (m: PointerEvent) => {
       if (Math.hypot(m.clientX - start.x, m.clientY - start.y) > 4) moved = true;
       if (sensor) return;
-      look.current = {
-        azimuthDeg: (((start.azimuthDeg - (m.clientX - start.x) * perPixel) % 360) + 360) % 360,
-        elevationDeg: Math.max(-10, Math.min(89, start.elevationDeg + (m.clientY - start.y) * perPixel)),
-      };
+      look.current = levelLook(
+        start.azimuthDeg - (m.clientX - start.x) * perPixel,
+        start.elevationDeg + (m.clientY - start.y) * perPixel,
+      );
       basis.current = basisFromLook(look.current.azimuthDeg, look.current.elevationDeg);
     };
     const up = (u: PointerEvent) => {
@@ -282,9 +308,9 @@ export function SkyView() {
             {!observer
               ? 'Set your location first.'
               : sensor
-                ? 'Hold the phone up to the sky, upright. The compass can be off by a few degrees: wave the phone in a figure of eight to settle it.'
-                : 'Drag to look around. On a phone, the view follows it as you hold it up.'}{' '}
-            Tap a satellite to show it on the globe.
+                ? 'Hold the phone up to the sky. The compass can be off by a few degrees: wave the phone in a figure of eight to settle it.'
+                : 'Drag or use the arrow keys to look around. On a phone, the view follows it as you hold it up.'}{' '}
+            Faint dots are in Earth’s shadow after dark, and cannot be seen. Tap a satellite to show it on the globe.
           </p>
         </div>
         <Button

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approachCandidates, APPROACH_KM, closeApproaches } from './approaches';
+import { approachCandidates, APPROACH_KM, closeApproaches, topSpeedKmS } from './approaches';
 import { GOES_16, ISS_2008 } from './fixtures';
 import { ommEpochMs, ommToSatrec } from './omm';
 
@@ -25,6 +25,21 @@ describe('closeApproaches', () => {
     expect(found[0].index).toBe(1);
     expect(found[0].distanceKm).toBeGreaterThan(5);
     expect(found[0].distanceKm).toBeLessThan(APPROACH_KM);
+  });
+
+  it('finds a head-on crossing between samples it skips ahead through', () => {
+    const target = ommToSatrec(ISS_2008.omm)!;
+    // The same orbit flown the other way round, tipped through 120°: the two meet at the nodes at over 13 km/s.
+    const crossing = { index: 1, satrec: ommToSatrec({ ...ISS_2008.omm, INCLINATION: ISS_2008.omm.INCLINATION + 120 })! };
+    const found = closeApproaches(target, [crossing], start, 3_600_000);
+    expect(found).toHaveLength(1);
+    expect(found[0].distanceKm).toBeLessThan(APPROACH_KM);
+  });
+
+  it('knows how fast an orbit can go', () => {
+    // The station near 7.7 km/s; GOES in its circle at 3.07 km/s.
+    expect(topSpeedKmS(ommToSatrec(ISS_2008.omm)!)).toBeCloseTo(7.7, 1);
+    expect(topSpeedKmS(ommToSatrec(GOES_16.omm)!)).toBeCloseTo(3.07, 1);
   });
 
   it('reports progress as it goes', () => {
