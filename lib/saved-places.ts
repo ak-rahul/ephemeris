@@ -10,8 +10,14 @@ export const MAX_SAVED_PLACES = 8;
 /** About a kilometre: two places closer than this are the same place. */
 const SAME_DEG = 0.01;
 
+/**
+ * Within about a kilometre: longitude is taken round the date line (180° E
+ * is 180° W) and shrinks toward the poles, where every meridian meets.
+ */
 export function samePlace(a: Observer, b: Observer): boolean {
-  return Math.abs(a.latDeg - b.latDeg) < SAME_DEG && Math.abs(a.lonDeg - b.lonDeg) < SAME_DEG;
+  const dLon = Math.abs(((((a.lonDeg - b.lonDeg) % 360) + 540) % 360) - 180);
+  const cosLat = Math.cos((((a.latDeg + b.latDeg) / 2) * Math.PI) / 180);
+  return Math.abs(a.latDeg - b.latDeg) < SAME_DEG && dLon * cosLat < SAME_DEG;
 }
 
 /**

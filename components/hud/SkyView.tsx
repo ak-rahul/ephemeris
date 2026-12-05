@@ -65,6 +65,8 @@ export function SkyView() {
   const setOpen = useApp((s) => s.setSkyViewOpen);
   const observer = useApp((s) => s.observer);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [sensor, setSensor] = useState(false);
   const sensorOn = useRef(false);
   const basis = useRef<ViewBasis>(basisFromLook(180, 30));
@@ -73,11 +75,28 @@ export function SkyView() {
   // What is in view, in words, for screen readers: the canvas itself says nothing.
   const [said, setSaid] = useState<{ looking: string; items: string[] }>({ looking: '', items: [] });
 
+  // Take the focus while open, and give it back after: keys meant for the sky
+  // must not also reach what was focused behind it (the time ruler would turn with the arrows).
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.current?.focus();
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+  }, [open]);
+
   // Escape closes; without a sensor, the arrow keys look around as dragging does.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return setOpen(false);
+      // The close button is the only control: Tab stays on it rather than wandering behind the view.
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        closeButton.current?.focus();
+        return;
+      }
       const turn = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
       if (!turn || sensorOn.current) return;
       e.preventDefault();
@@ -334,7 +353,14 @@ export function SkyView() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-space" role="dialog" aria-modal="true" aria-label="Sky view">
+    <div
+      ref={panel}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 bg-space outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sky view"
+    >
       <canvas ref={canvas} className="size-full touch-none" onPointerDown={onPointerDown} aria-hidden />
       <div className="sr-only">
         <p>{said.looking}</p>
@@ -361,6 +387,7 @@ export function SkyView() {
           </p>
         </div>
         <Button
+          ref={closeButton}
           variant="outline"
           size="icon"
           className="pointer-events-auto rounded-full bg-transparent"

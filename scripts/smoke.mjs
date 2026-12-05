@@ -192,6 +192,9 @@ try {
     await evaluate(`document.activeElement?.blur()`);
     await key('v', 'KeyV', 86);
     if (!(await until(`!!document.querySelector('[aria-label="Sky view"]')`))) throw new Error('did not open');
+    if (!(await until(`document.querySelector('[aria-label="Sky view"]').contains(document.activeElement)`))) {
+      throw new Error('the keys still go to the page behind it');
+    }
     if (!(await until(`/Looking/.test(document.querySelector('[aria-label="Sky view"] .sr-only')?.textContent ?? '')`))) {
       throw new Error('no words for screen readers');
     }
