@@ -1,8 +1,9 @@
 /**
  * A smoke test in a real browser: loads the app in headless Chrome and walks
  * through the main paths (find a satellite, its next sighting, star it, open
- * a pass, the sky view and Escape, a place by name, miles), failing on any
- * step that does not do what it should or on any uncaught error in the page.
+ * a pass, the sky view and Escape, a place by name and keeping it, miles),
+ * failing on any step that does not do what it should or on any uncaught
+ * error in the page.
  *
  * Needs the app running (npm run build && npm start, or npm run dev) and
  * Chrome or Chromium installed. No packages: it speaks the DevTools protocol
@@ -211,6 +212,20 @@ try {
     await sleep(300);
     const { observer } = await prefs();
     return observer && Math.abs(observer.latDeg + 1.28) < 0.05 && Math.abs(observer.lonDeg - 36.82) < 0.05;
+  });
+
+  await step('the place is kept by name and the location link shows it', async () => {
+    await click('button[aria-label="Change your location"]');
+    if (!(await until(`!!document.querySelector('#keep-place')`))) throw new Error('no field to keep the place');
+    await evaluate(`document.querySelector('#keep-place').focus()`);
+    await type('Safari');
+    await click('form button[type=submit]', 'Keep');
+    if (!(await until(`!!document.querySelector('[aria-label="Your places"] [aria-current]')`))) throw new Error('not kept');
+    await key('Escape', 'Escape', 27);
+    if (!(await until(`!document.querySelector('[role=dialog]')`))) throw new Error('the window did not close');
+    if (!(await evaluate(`!!document.querySelector('#inspector-name')`))) throw new Error('Escape cleared the selection too');
+    if (!(await prefs()).savedPlaces?.some((p) => p.name === 'Safari')) throw new Error('not saved');
+    return until(`/Safari/.test(document.querySelector('button[aria-label="Change your location"]')?.textContent ?? '')`);
   });
 
   await step('miles turn on in Layers and the readout follows', async () => {

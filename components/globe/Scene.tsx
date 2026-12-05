@@ -63,6 +63,8 @@ function Globe({ swarm }: { swarm: Swarm | null }) {
       dpr={dpr}
       frameloop="demand"
       gl={{ antialias: true, powerPreference: 'high-performance' }}
+      // A picture to assistive technology: what it shows is told in words by the page beside it.
+      role="img"
       aria-label="3D globe showing satellites in orbit"
       onCreated={({ gl }) => {
         // Let the browser restore the context after a GPU reset (three.js rebuilds its resources).

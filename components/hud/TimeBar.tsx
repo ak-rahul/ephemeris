@@ -183,13 +183,15 @@ function Ruler({ real, offsetH, rawH }: { real: number; offsetH: number; rawH: n
         min={-SCRUB_HOURS}
         max={SCRUB_HOURS}
         step={1 / 60}
-        value={[offsetH]}
+        // Whole minutes, as the step is: a float a hair off zero would be read out as 1.1e-7.
+        value={[Math.round(offsetH * 60) / 60]}
         onValueChange={([h]) => clock.setTime(Date.now() + h * HOUR_MS)}
-        aria-label="Scrub time"
         className="absolute inset-x-0 top-2 flex h-8 touch-none items-center"
       >
         <SliderPrimitive.Track className="relative h-full grow" />
+        {/* The thumb is the slider itself (role="slider"), so it carries the name. */}
         <SliderPrimitive.Thumb
+          aria-label="Scrub time"
           aria-valuetext={offsetText(rawH)}
           className="group block h-8 w-4 cursor-ew-resize rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >

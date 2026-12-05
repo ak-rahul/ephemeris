@@ -11,6 +11,7 @@ import { defaultUnits, type Units } from '@/lib/format';
 import { dedupedStorage, syncAcrossTabs } from '@/lib/prefs-storage';
 import type { OrbitClass } from '@/lib/orbit/elements';
 import type { Observer } from '@/lib/orbit/propagate';
+import { withPlace, type SavedPlace } from '@/lib/saved-places';
 
 /** A pass opened on a satellite's page, drawn on the globe as the stretch of ground the satellite crosses in it. */
 export interface ShownPass {
@@ -60,6 +61,8 @@ interface AppState {
   favourites: number[];
   /** Distances and speeds in kilometres or miles. */
   units: Units;
+  /** Locations kept by name, newest first. */
+  savedPlaces: SavedPlace[];
   /** The pass opened on the selected satellite's page, if any. */
   shownPass: ShownPass | null;
 
@@ -82,6 +85,8 @@ interface AppState {
   setLayer: (layer: keyof Layers, on: boolean) => void;
   setObserver: (observer: Observer | null) => void;
   setObserverZone: (zone: string | null) => void;
+  savePlace: (place: SavedPlace) => void;
+  forgetPlace: (name: string) => void;
   setCinematic: (on: boolean) => void;
   /** Set an alert for a pass, or clear it if set. */
   toggleAlert: (alert: PassAlert) => void;
@@ -122,6 +127,7 @@ export const useApp = create<AppState>()(
       alerts: [],
       cloudForecast: false,
       favourites: [],
+      savedPlaces: [],
       units: typeof navigator === 'undefined' ? 'km' : defaultUnits(navigator.language),
       shownPass: null,
 
@@ -195,6 +201,8 @@ export const useApp = create<AppState>()(
       setLayer: (layer, on) => set((s) => ({ layers: { ...s.layers, [layer]: on } })),
       setObserver: (observer) => set({ observer, observerZone: null }),
       setObserverZone: (observerZone) => set({ observerZone }),
+      savePlace: (place) => set((s) => ({ savedPlaces: withPlace(s.savedPlaces, place) })),
+      forgetPlace: (name) => set((s) => ({ savedPlaces: s.savedPlaces.filter((p) => p.name !== name) })),
       setCinematic: (cinematic) => set({ cinematic }),
       toggleAlert: (alert) => set((s) => ({ alerts: toggleAlert(s.alerts, alert) })),
       removeAlerts: (keys) => set((s) => ({ alerts: s.alerts.filter((a) => !keys.includes(alertKey(a))) })),
@@ -224,6 +232,7 @@ export const useApp = create<AppState>()(
         cloudForecast: s.cloudForecast,
         favourites: s.favourites,
         units: s.units,
+        savedPlaces: s.savedPlaces,
       }),
     },
   ),

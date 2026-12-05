@@ -16,6 +16,9 @@ export function useShortcuts() {
       const app = useApp.getState();
       // The sky view covers everything and handles its own keys: Escape there closes it, not the selection.
       if (app.skyViewOpen) return;
+      // A dialog or popover that closed on this key has already handled it (Radix marks it so):
+      // Escape there closes the window, and must not then clear the selection too.
+      if (e.defaultPrevented) return;
 
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !isTyping(e.target))) {
         e.preventDefault();

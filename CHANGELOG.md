@@ -18,7 +18,7 @@ The first release.
 - The next naked-eye sighting of a satellite at the top of its page.
 - A sky view to hold up to the sky, with the Moon, planets and Sun.
 - The forecast cloud cover for the hour of each pass, if you turn it on.
-- Set your location by city name, from the device, or by hand. It stays on your device unless you turn on the cloud forecast.
+- Set your location by city name, from the device, or by hand, and keep places by name to switch between them. It stays on your device unless you turn on the cloud forecast.
 
 ### Keeping watch
 

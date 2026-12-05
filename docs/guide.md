@@ -50,7 +50,9 @@ Most of the app's answers depend on where you stand. Choose **Your location** in
 - Type a **city or town**. The list (cities of 100,000 people or more, and every capital) is searched on your device, so the name you type is not sent anywhere. Add a comma and a country or state to narrow it: "London, Canada".
 - Type a **latitude and longitude**.
 
-Once set, the link reads **From** followed by your coordinates. Times are then shown in your location's own time zone, even when the device is set to another one. Your location is stored only in this browser, and changes in one tab follow in the others.
+To come back to a place without searching again, give it a name under **Keep where you are as** ("Home", "the cabin"). Your places then sit at the top of the window, a tap each, with a cross to forget one. Up to eight are kept; saving a name again, or a new name at the same spot, replaces the old one.
+
+Once set, the link reads **From** followed by your coordinates, or by the place's name if you have kept it. Times are then shown in your location's own time zone, even when the device is set to another one. Your location is stored only in this browser, and changes in one tab follow in the others.
 
 ## Finding a satellite
 

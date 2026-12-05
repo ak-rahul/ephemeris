@@ -1,6 +1,6 @@
 'use client';
 
-import { Crosshair, Loader2, MapPin } from 'lucide-react';
+import { Check, Crosshair, Loader2, MapPin, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { formatLat, formatLon } from '@/lib/format';
 import { placeLabel, searchPlaces, type Place, type PlaceRow } from '@/lib/places';
+import { placeAt, samePlace, type SavedPlace } from '@/lib/saved-places';
 import { useApp } from '@/lib/store';
 
 export function LocationDialog() {
@@ -88,6 +89,8 @@ function LocationForm({ onDone }: { onDone: () => void }) {
           Your location is used to predict passes and list what is overhead. It stays in this browser and is never sent anywhere.
         </DialogDescription>
       </DialogHeader>
+
+      <SavedPlaces onChoose={(p) => done(p.latDeg, p.lonDeg, p.altKm, p.name)} />
 
       <Button onClick={locate} disabled={locating} className="w-full">
         {locating ? <Loader2 className="motion-safe:animate-spin" /> : <Crosshair />}
@@ -231,6 +234,82 @@ function PlaceSearch({ onChoose }: { onChoose: (place: Place) => void }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * Places kept by name, to switch to in one tap, and a field to keep the
+ * current location as one. Kept in this browser with the rest of the settings.
+ */
+function SavedPlaces({ onChoose }: { onChoose: (place: SavedPlace) => void }) {
+  const observer = useApp((s) => s.observer);
+  const saved = useApp((s) => s.savedPlaces);
+  const savePlace = useApp((s) => s.savePlace);
+  const forgetPlace = useApp((s) => s.forgetPlace);
+  const [name, setName] = useState('');
+  const here = placeAt(saved, observer);
+
+  return (
+    <div className="space-y-2">
+      {saved.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Your places">
+          {saved.map((p) => {
+            const current = observer !== null && samePlace(p, observer);
+            return (
+              <li key={p.name} className="flex items-center rounded-sm border border-rule-2">
+                <button
+                  type="button"
+                  onClick={() => onChoose(p)}
+                  aria-current={current || undefined}
+                  className="flex items-center gap-1 py-1 pl-2 pr-1 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {current ? (
+                    <Check className="size-3.5 text-wada-green" aria-hidden />
+                  ) : (
+                    <MapPin className="size-3.5 text-ink-3" aria-hidden />
+                  )}
+                  {p.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => forgetPlace(p.name)}
+                  aria-label={`Forget ${p.name}`}
+                  className="px-1.5 py-1 text-ink-3 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {observer && !here && (
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            savePlace({ ...observer, name });
+            toast.success(`Kept as “${name.trim()}”`, { description: 'Switch back to it here any time.' });
+            setName('');
+          }}
+        >
+          <div className="flex-1 space-y-1.5">
+            <Label htmlFor="keep-place">Keep where you are as</Label>
+            <Input
+              id="keep-place"
+              placeholder="Home, work, the cabin…"
+              maxLength={40}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="secondary" disabled={!name.trim()}>
+            Keep
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

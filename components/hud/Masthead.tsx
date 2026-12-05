@@ -14,6 +14,7 @@ import { savePicture } from '@/lib/picture';
 import { toast } from 'sonner';
 import { countShown } from '@/lib/filters';
 import { formatInt, formatLat, formatLon, formatRelative } from '@/lib/format';
+import { placeAt } from '@/lib/saved-places';
 import { useApp } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { AlertsList } from './AlertsList';
@@ -40,6 +41,7 @@ export function Masthead() {
   const filtered = shown < count;
   const fetchedAt = useApp((s) => s.fetchedAt);
   const observer = useApp((s) => s.observer);
+  const here = useApp((s) => placeAt(s.savedPlaces, s.observer));
   const setSearchOpen = useApp((s) => s.setSearchOpen);
   const setLocationOpen = useApp((s) => s.setLocationOpen);
   const now = useRealTime();
@@ -121,9 +123,13 @@ export function Masthead() {
           {observer ? (
             <>
               From{' '}
-              <span className="font-mono text-xs tabular-nums text-wada-grenadine">
-                {formatLat(observer.latDeg, 1)} {formatLon(observer.lonDeg, 1)}
-              </span>
+              {here ? (
+                <span className="max-w-32 truncate text-wada-grenadine">{here.name}</span>
+              ) : (
+                <span className="font-mono text-xs tabular-nums text-wada-grenadine">
+                  {formatLat(observer.latDeg, 1)} {formatLon(observer.lonDeg, 1)}
+                </span>
+              )}
             </>
           ) : (
             'Your location'
