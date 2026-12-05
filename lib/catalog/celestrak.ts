@@ -29,7 +29,8 @@ const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
  */
 const SUPPLEMENTAL_MAX_LAG_MS = 3 * 24 * 60 * 60 * 1000;
 
-const CACHE_DIR = join(tmpdir(), 'ephemeris-celestrak');
+/** Where downloaded files are kept between restarts. EPHEMERIS_CACHE_DIR overrides it (tests use a fresh one). */
+const cacheDir = () => process.env.EPHEMERIS_CACHE_DIR || join(tmpdir(), 'ephemeris-celestrak');
 
 /** One file of CelesTrak data: a GP group or a supplemental GP file. */
 export interface SourceFile {
@@ -46,7 +47,7 @@ export interface SourceData {
 }
 
 const key = (f: SourceFile) => `${f.kind}:${f.name}`;
-const cacheFile = (f: SourceFile) => join(CACHE_DIR, `${f.kind}-${f.name}.json`);
+const cacheFile = (f: SourceFile) => join(cacheDir(), `${f.kind}-${f.name}.json`);
 
 function sourceUrl(f: SourceFile): string {
   return f.kind === 'gp'
@@ -106,7 +107,7 @@ async function download(f: SourceFile): Promise<SourceData> {
   // Write then rename, so a concurrent reader never sees half a file.
   const file = cacheFile(f);
   const tmp = `${file}.${process.pid}.tmp`;
-  await mkdir(CACHE_DIR, { recursive: true })
+  await mkdir(cacheDir(), { recursive: true })
     .then(() => writeFile(tmp, text))
     .then(() => rename(tmp, file))
     .catch(() => {});

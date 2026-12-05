@@ -1,4 +1,6 @@
 import type { Omm } from '../orbit/omm';
+import type { Observer } from '../orbit/propagate';
+import type { Sighting } from '../tonight';
 
 export type WorkerRequest = { type: 'init'; elements: Omm[] } | { type: 'propagate'; id: number; time: number };
 
@@ -13,3 +15,16 @@ export type WorkerResponse =
       /** Scene-space ECI velocities (Earth radii per second). */
       velocities: Float32Array;
     };
+
+export interface SightingsRequest {
+  observer: Observer;
+  start: number;
+  /** Catalog index, elements and search length of each satellite, most important first. */
+  candidates: { index: number; omm: Omm; durationMs: number }[];
+}
+
+export interface SightingsResponse {
+  /** The naked-eye passes found since the last message. */
+  sightings: Sighting[];
+  done: boolean;
+}

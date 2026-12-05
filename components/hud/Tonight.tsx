@@ -1,0 +1,188 @@
+'use client';
+
+import { Eye, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { sightingsStart, useSightings } from '@/hooks/use-sightings';
+import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
+import { clock } from '@/lib/clock';
+import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/format';
+import { MINUTE_MS } from '@/lib/orbit/constants';
+import { useApp } from '@/lib/store';
+import { isLandmark, SIGHTING_WINDOW_MS, type Sighting } from '@/lib/tonight';
+import { cn } from '@/lib/utils';
+
+type Scope = 'landmarks' | 'all';
+
+/** Below this peak, a rocket body or old satellite is too low and faint to be worth listing. */
+const MIN_PEAK_FAINT_DEG = 30;
+const LIST_LIMIT = 60;
+/** The choice last made, kept while a satellite's page is shown in this one's place. */
+let lastScope: Scope = 'landmarks';
+
+/** When a sighting can first be seen. */
+const seenFrom = (s: Sighting) => s.pass.visibleFrom ?? s.pass.rise.time;
+
+/** The night's naked-eye passes: when to go out, where to look, and what will cross. */
+export function Tonight() {
+  const observer = useApp((s) => s.observer);
+  const satellites = useApp((s) => s.satellites);
+  const select = useApp((s) => s.select);
+  const [scope, setScope] = useState<Scope>(lastScope);
+  // Window start, fixed until the user refreshes, so rows do not move while being read.
+  const [start, setStart] = useState(() => sightingsStart(observer));
+  const { sightings, done, error } = useSightings(satellites, observer, start);
+
+  const shown = useMemo(
+    () =>
+      sightings.filter((s) => {
+        const sat = satellites[s.index];
+        if (!sat || seenFrom(s) >= start + SIGHTING_WINDOW_MS) return false;
+        if (isLandmark(sat)) return true;
+        return scope === 'all' && s.pass.peak.elevationDeg >= MIN_PEAK_FAINT_DEG;
+      }),
+    [sightings, satellites, scope, start],
+  );
+  // Landmarks are searched further ahead, so a night without one can say when the next comes.
+  const next = useMemo(
+    () => sightings.find((s) => seenFrom(s) >= start + SIGHTING_WINDOW_MS && satellites[s.index]),
+    [sightings, satellites, start],
+  );
+
+  if (!observer) return null;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-2">
+        Sunlit satellites against a dark sky over the next 24 hours: go out a few minutes early and let your eyes adjust.
+      </p>
+
+      <ToggleGroup
+        type="single"
+        value={scope}
+        onValueChange={(v) => v && setScope((lastScope = v as Scope))}
+        aria-label="Which satellites to list"
+        className="grid w-full grid-cols-2 gap-1.5"
+      >
+        {(
+          [
+            ['landmarks', 'Stations & Hubble'],
+            ['all', 'All bright objects'],
+          ] as const
+        ).map(([value, label]) => (
+          <ToggleGroupItem
+            key={value}
+            value={value}
+            className="h-auto rounded-sm border border-rule px-2 py-1.5 text-sm font-normal text-ink-3 hover:bg-transparent hover:text-ink data-[state=on]:border-rule-2 data-[state=on]:bg-transparent data-[state=on]:text-ink"
+          >
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+
+      <div className="flex items-center justify-between border-b border-rule-2 pb-1 text-xs text-ink-3">
+        <span aria-live="polite">
+          {done ? `${shown.length} ${shown.length === 1 ? 'pass' : 'passes'}` : 'Calculating…'}
+          {scope === 'all' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-label="Recalculate from current time"
+          onClick={() => setStart(Math.floor(clock.now() / MINUTE_MS) * MINUTE_MS)}
+        >
+          <RefreshCw className="size-3.5" />
+        </Button>
+      </div>
+
+      {error && <p className="text-sm text-ink-2">Passes could not be calculated: {error}</p>}
+
+      {shown.length === 0 ? (
+        done ? (
+          <div className="space-y-2 py-4 text-sm text-ink-2">
+            <p className="flex items-start gap-2">
+              <Eye className="mt-0.5 size-4 shrink-0" />
+              {scope === 'landmarks'
+                ? 'No station or Hubble passes in a dark sky in the next day.'
+                : 'Nothing bright passes in a dark sky in the next day. Near midsummer at high latitudes, the sky never gets dark enough.'}
+            </p>
+            {scope === 'landmarks' && next && (
+              <p className="pl-6">
+                The next is{' '}
+                <button
+                  type="button"
+                  onClick={() => select(next.index)}
+                  className="rounded-sm text-ink underline decoration-rule-2 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {satellites[next.index].name}
+                </button>{' '}
+                on {formatLocalDay(seenFrom(next))} at <span className="font-mono">{formatLocalTime(seenFrom(next))}</span>.
+              </p>
+            )}
+          </div>
+        ) : (
+          <Skeleton className="h-40 w-full" />
+        )
+      ) : (
+        <ol>
+          {shown.slice(0, LIST_LIMIT).map((s, i) => (
+            <SightingRow
+              key={`${s.index}-${s.pass.rise.time}`}
+              sighting={s}
+              newDay={i === 0 || formatLocalDay(seenFrom(s)) !== formatLocalDay(seenFrom(shown[i - 1]))}
+              onSelect={() => select(s.index)}
+            />
+          ))}
+        </ol>
+      )}
+      {shown.length > LIST_LIMIT && (
+        <p className="text-xs text-ink-3">
+          The first {LIST_LIMIT} of {shown.length}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SightingRow({ sighting, newDay, onSelect }: { sighting: Sighting; newDay: boolean; onSelect: () => void }) {
+  const sat = useApp((s) => s.satellites[sighting.index]);
+  const { pass } = sighting;
+  const from = seenFrom(sighting);
+  const until = pass.visibleUntil ?? pass.set.time;
+  const category = sat ? CATEGORY_BY_ID.get(sat.category) : undefined;
+  if (!sat) return null;
+
+  return (
+    <li>
+      {newDay && <div className="pt-3 font-display text-base italic text-ink-2">{formatLocalDay(from)}</div>}
+      <button
+        type="button"
+        onClick={onSelect}
+        className="w-full rounded-sm border-b border-rule px-1 py-2 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="flex min-w-0 items-center gap-2.5 text-sm">
+            <span className="size-2.5 shrink-0 translate-y-px" style={{ background: category?.color }} aria-hidden />
+            <span className={cn('truncate', isLandmark(sat) && 'font-medium')}>{sat.name}</span>
+          </span>
+          <span className="shrink-0 font-mono text-sm tabular-nums">{formatLocalTime(from)}</span>
+        </div>
+        <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-5 text-xs text-ink-3">
+          <span>
+            Max <span className="font-mono text-foreground">{pass.peak.elevationDeg.toFixed(0)}°</span>{' '}
+            {compass(pass.peak.azimuthDeg)}
+          </span>
+          <span>
+            {compass(pass.rise.azimuthDeg)} to {compass(pass.set.azimuthDeg)}
+          </span>
+          <span className="text-wada-green">
+            {until - from < 30_000 ? 'briefly visible' : `visible ${formatDuration((until - from) / 1000)}`}
+          </span>
+        </div>
+      </button>
+    </li>
+  );
+}
