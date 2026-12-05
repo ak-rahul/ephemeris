@@ -1,7 +1,8 @@
 'use client';
 
-import { CalendarPlus, Cloud, Eye, RefreshCw, Star } from 'lucide-react';
+import { CalendarPlus, Cloud, Eye, RefreshCw, Share2, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { AlertButton } from './AlertButton';
 import { Label } from '@/components/ui/label';
@@ -20,13 +21,26 @@ import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/
 import { downloadPassesIcs, downloadPassIcs } from '@/lib/ics';
 import { formatMagnitude } from '@/lib/orbit/magnitude';
 import { darkSkyFrom, skyObjects, visibleSkyObjects } from '@/lib/sky';
+import { brightEnough, FAINTEST, planText, type SkyGlow } from '@/lib/night-plan';
 import { MINUTE_MS } from '@/lib/orbit/constants';
+import { placeAt } from '@/lib/saved-places';
 import { useApp } from '@/lib/store';
 import { isLandmark, SIGHTING_WINDOW_MS, staleReason, type Sighting } from '@/lib/tonight';
 import { starlinkTrains, type Train } from '@/lib/trains';
 import { cn } from '@/lib/utils';
 
 type Scope = 'landmarks' | 'all';
+
+const SKIES: readonly [SkyGlow, string][] = [
+  ['dark', 'Dark'],
+  ['suburb', 'Suburbs'],
+  ['city', 'City'],
+];
+const SKY_NOTE: Record<SkyGlow, string> = {
+  dark: 'Every sunlit pass.',
+  suburb: `Only passes of magnitude ${FAINTEST.suburb} or brighter.`,
+  city: `Only passes of magnitude ${FAINTEST.city} or brighter: the stations at their best.`,
+};
 
 /** Below this peak, a rocket body or old satellite is too low and faint to be worth listing. */
 const MIN_PEAK_FAINT_DEG = 30;
@@ -64,16 +78,19 @@ export function Tonight() {
   const cloudForecast = useApp((s) => s.cloudForecast);
   const setCloudForecast = useApp((s) => s.setCloudForecast);
   const clouds = useClouds(observer, cloudForecast);
+  const skyGlow = useApp((s) => s.skyGlow);
+  const setSkyGlow = useApp((s) => s.setSkyGlow);
+  const placeName = useApp((s) => placeAt(s.savedPlaces, s.observer)?.name);
 
   const shown = useMemo(
     () =>
       sightings.filter((s) => {
         const sat = satellites[s.index];
-        if (!sat || seenFrom(s) >= start + SIGHTING_WINDOW_MS) return false;
+        if (!sat || seenFrom(s) >= start + SIGHTING_WINDOW_MS || !brightEnough(s.magnitude, skyGlow)) return false;
         if (isLandmark(sat) || trains.has(s.index) || favourites.includes(sat.noradId)) return true;
         return scope === 'all' && s.pass.peak.elevationDeg >= MIN_PEAK_FAINT_DEG;
       }),
-    [sightings, satellites, scope, start, trains, favourites],
+    [sightings, satellites, scope, start, trains, favourites, skyGlow],
   );
   // The Moon and planets up when the first pass begins (the bright points a reader may take for a satellite),
   // or once the sky is dark when nothing passes: something to look at all the same.
@@ -89,8 +106,11 @@ export function Tonight() {
   );
   // Landmarks are searched further ahead, so a night without one can say when the next comes.
   const next = useMemo(
-    () => sightings.find((s) => seenFrom(s) >= start + SIGHTING_WINDOW_MS && satellites[s.index]),
-    [sightings, satellites, start],
+    () =>
+      sightings.find(
+        (s) => seenFrom(s) >= start + SIGHTING_WINDOW_MS && satellites[s.index] && brightEnough(s.magnitude, skyGlow),
+      ),
+    [sightings, satellites, start, skyGlow],
   );
 
   const stale = done ? staleReason(start, now, shown.map(seenUntil)) : null;
@@ -109,6 +129,41 @@ export function Tonight() {
       })),
       observer,
     );
+  };
+
+  const shareAll = async () => {
+    const text = planText(
+      ahead.map((s) => {
+        const train = trains.get(s.index);
+        return {
+          name: train ? `Starlink train (${train.members.length} in a line)` : satellites[s.index].name,
+          from: seenFrom(s),
+          until: seenUntil(s),
+          riseAzimuthDeg: s.pass.rise.azimuthDeg,
+          setAzimuthDeg: s.pass.set.azimuthDeg,
+          peakElevationDeg: s.pass.peak.elevationDeg,
+          peakAzimuthDeg: s.pass.peak.azimuthDeg,
+          magnitude: s.magnitude,
+        };
+      }),
+      { place: placeName, zone: zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone },
+    );
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Satellites to look for', text });
+      } catch {
+        // Cancelled, or refused: nothing to say.
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Copied', {
+        description: `${ahead.length} ${ahead.length === 1 ? 'pass' : 'passes'}, ready to paste in a message`,
+      });
+    } catch {
+      toast.error('Could not copy the list');
+    }
   };
 
   if (!observer) return null;
@@ -152,13 +207,52 @@ export function Tonight() {
         <Switch id="tonight-clouds" checked={cloudForecast} onCheckedChange={setCloudForecast} />
       </div>
 
+      <div className="space-y-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span id="tonight-sky" className="text-sm">
+            Your sky
+          </span>
+          <span className="text-right text-xs text-ink-3">{SKY_NOTE[skyGlow]}</span>
+        </div>
+        <ToggleGroup
+          type="single"
+          value={skyGlow}
+          onValueChange={(v) => v && setSkyGlow(v as SkyGlow)}
+          aria-labelledby="tonight-sky"
+          className="grid w-full grid-cols-3 gap-1.5"
+        >
+          {SKIES.map(([value, label]) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              className="h-auto rounded-sm border border-rule px-2 py-1 text-xs font-normal text-ink-3 hover:bg-transparent hover:text-ink data-[state=on]:border-rule-2 data-[state=on]:bg-transparent data-[state=on]:text-ink"
+            >
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
       <div className="flex items-center justify-between border-b border-rule-2 pb-1 text-xs text-ink-3">
         <span aria-live="polite">
           {done ? `${shown.length} ${shown.length === 1 ? 'pass' : 'passes'}` : 'Calculating…'}
-          {scope === 'all' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
+          {scope === 'all' && skyGlow === 'dark' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
+          {skyGlow !== 'dark' && `, magnitude ${FAINTEST[skyGlow]} or brighter`}
           {note && `, ${note}`}
         </span>
         <span className="flex">
+          {done && !stale && ahead.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={`Share the ${ahead.length === 1 ? 'pass' : `${ahead.length} passes`} as a message`}
+              title="Share as a message"
+              onClick={shareAll}
+            >
+              <Share2 className="size-3.5" />
+            </Button>
+          )}
           {done && !stale && ahead.length > 1 && (
             <Button
               variant="ghost"
@@ -213,9 +307,11 @@ export function Tonight() {
           <div className="space-y-2 py-4 text-sm text-ink-2">
             <p className="flex items-start gap-2">
               <Eye className="mt-0.5 size-4 shrink-0" />
-              {scope === 'landmarks'
-                ? `No station, Hubble${favourites.length ? ', starred satellite' : ''} or Starlink train passes in a dark sky in the next day.`
-                : 'Nothing bright passes in a dark sky in the next day. Near midsummer at high latitudes, the sky never gets dark enough.'}
+              {skyGlow !== 'dark'
+                ? `Nothing bright enough to see through ${skyGlow === 'city' ? 'city' : 'suburban'} light passes in a dark sky in the next day.`
+                : scope === 'landmarks'
+                  ? `No station, Hubble${favourites.length ? ', starred satellite' : ''} or Starlink train passes in a dark sky in the next day.`
+                  : 'Nothing bright passes in a dark sky in the next day. Near midsummer at high latitudes, the sky never gets dark enough.'}
             </p>
             {scope === 'landmarks' && next && (
               <p className="pl-6">

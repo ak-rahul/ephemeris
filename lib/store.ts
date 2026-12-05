@@ -8,6 +8,7 @@ import { decodeCatalog } from '@/lib/catalog/wire';
 import { isLowPowerDevice } from '@/lib/device';
 import { orbitOf } from '@/lib/filters';
 import { defaultUnits, type Units } from '@/lib/format';
+import type { SkyGlow } from '@/lib/night-plan';
 import { dedupedStorage, syncAcrossTabs } from '@/lib/prefs-storage';
 import type { OrbitClass } from '@/lib/orbit/elements';
 import type { Observer } from '@/lib/orbit/propagate';
@@ -63,6 +64,8 @@ interface AppState {
   units: Units;
   /** Locations kept by name, newest first. */
   savedPlaces: SavedPlace[];
+  /** How lit the reader's sky is: Tonight leaves out passes too faint to see through it. */
+  skyGlow: SkyGlow;
   /** The pass opened on the selected satellite's page, if any. */
   shownPass: ShownPass | null;
 
@@ -96,6 +99,7 @@ interface AppState {
   /** Star a satellite, or unstar it if starred. */
   toggleFavourite: (noradId: number) => void;
   setUnits: (units: Units) => void;
+  setSkyGlow: (glow: SkyGlow) => void;
   setShownPass: (pass: ShownPass | null) => void;
   setSearchOpen: (open: boolean) => void;
   setLocationOpen: (open: boolean) => void;
@@ -128,6 +132,7 @@ export const useApp = create<AppState>()(
       cloudForecast: false,
       favourites: [],
       savedPlaces: [],
+      skyGlow: 'dark',
       units: typeof navigator === 'undefined' ? 'km' : defaultUnits(navigator.language),
       shownPass: null,
 
@@ -212,6 +217,7 @@ export const useApp = create<AppState>()(
           favourites: s.favourites.includes(noradId) ? s.favourites.filter((id) => id !== noradId) : [...s.favourites, noradId],
         })),
       setUnits: (units) => set({ units }),
+      setSkyGlow: (skyGlow) => set({ skyGlow }),
       setShownPass: (shownPass) => set({ shownPass }),
       setSearchOpen: (searchOpen) => set({ searchOpen }),
       setLocationOpen: (locationOpen) => set({ locationOpen }),
@@ -233,6 +239,7 @@ export const useApp = create<AppState>()(
         favourites: s.favourites,
         units: s.units,
         savedPlaces: s.savedPlaces,
+        skyGlow: s.skyGlow,
       }),
     },
   ),

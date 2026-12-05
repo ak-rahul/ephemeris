@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tonight: "Your sky" (dark, suburbs, city) leaves out passes too faint to see through the light where you are.
+- Tonight: share the coming passes as a message, one line each, without your coordinates.
 - The Earth's day and night images are WebP, about 40% smaller: a first visit downloads about 1 MB less.
 - "Look up in …" in the pass list keeps counting down while the list is open, and when time is turned.
 - The sky view takes the keyboard focus, so its keys no longer reach the time ruler behind it.

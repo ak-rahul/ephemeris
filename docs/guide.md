@@ -71,6 +71,14 @@ The **Tonight** tab lists the passes worth going outside for in the next 24 hour
 - **Highlights**: the International Space Station, China's Tiangong station, Hubble, your starred satellites (marked with a star), and Starlink "trains". A train is a newly launched batch of Starlink satellites still flying in a line, one behind another. It is listed once, as "Starlink train", with how many are in the line.
 - **All bright objects**: also the brighter rocket bodies and satellites, when they peak above 30°.
 
+**Your sky** says how much light there is where you watch from, and leaves out what you would not see through it:
+
+- **Dark**: every pass that is sunlit against a dark sky.
+- **Suburbs**: only passes of magnitude 2 or brighter.
+- **City**: only passes of magnitude 0 or brighter, which in practice means the stations at their best.
+
+Only the stations and Hubble have a brightness estimate, so under Suburbs or City everything else is left out, Starlink trains included. The choice is kept in this browser.
+
 Each row gives:
 
 - the time it first becomes visible;
@@ -80,6 +88,8 @@ Each row gives:
 - how long it can be seen.
 
 The bell sets an alert and the calendar icon adds the pass to your calendar. The calendar icon above the list adds every pass still to come at once, as one file.
+
+The share icon above the list turns the passes still to come into a short message, to send to whoever is coming out with you. It gives one line per pass, with the time, how long it lasts, where it rises and sets, how high it gets and its brightness. It also says which time zone the times are in, and names your place if you have kept it by name. It never includes your coordinates. On a phone it opens the share sheet; elsewhere it copies the message to paste.
 
 Above the list, a line names the Moon and bright planets in the sky at the time of the first pass, since these are often mistaken for satellites. When nothing passes, it names those up once the sky is dark.
 
