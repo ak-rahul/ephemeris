@@ -6,12 +6,21 @@ import { useEffect, useRef, type ComponentRef } from 'react';
 import * as THREE from 'three';
 import { useTracked } from '@/hooks/use-satrec';
 import { clock } from '@/lib/clock';
+import { flightPosition } from '@/lib/flight';
 import { useApp, useSelectedSatellite } from '@/lib/store';
 import { localFrameAt, type LocalFrame } from './SelectedSatellite';
 
 const FLY_MS = 1600;
 /** Camera distance from the satellite when entering close-up. */
 const CLOSE_DIST = 0.018;
+/**
+ * How far out of the orbit's plane the globe view looks from. Straight above
+ * the satellite the camera sits in that plane, and the orbit is seen edge-on:
+ * a straight line through the globe. Tilted, it reads as a ring around it.
+ */
+const ORBIT_TILT = (15 * Math.PI) / 180;
+/** And a little behind the satellite, so more of the orbit ahead is in view. */
+const ORBIT_LAG = (4 * Math.PI) / 180;
 
 type FlightKind = 'globe' | 'close' | 'exit';
 interface Flight {
@@ -20,13 +29,14 @@ interface Flight {
   durationMs: number;
   fromPos: THREE.Vector3;
   fromTarget: THREE.Vector3;
+  /** Which side of the orbit's plane the globe view takes: the one the camera is already on. */
+  side: 1 | -1;
 }
 
 const goalPos = new THREE.Vector3();
 const goalTarget = new THREE.Vector3();
 const offset = new THREE.Vector3();
 const local = new THREE.Vector3();
-
 function ease(x: number) {
   return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
 }
@@ -91,6 +101,7 @@ export function CameraRig() {
         durationMs: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : FLY_MS,
         fromPos: camera.position.clone(),
         fromTarget: c.target.clone(),
+        side: f && camera.position.dot(f.y) < 0 ? -1 : 1,
       };
       pendingKind.current = null;
     }
@@ -116,10 +127,15 @@ export function CameraRig() {
       } else if (fl.kind === 'globe') {
         const d = f.p.length();
         goalTarget.set(0, 0, 0);
+        // Out of the orbit's plane (cross-track) and a little behind (along-track).
         goalPos
           .copy(f.p)
           .normalize()
-          .multiplyScalar(Math.min(40, Math.max(d * 1.9, d + 1.4)));
+          .multiplyScalar(Math.cos(ORBIT_TILT) * Math.cos(ORBIT_LAG))
+          .addScaledVector(f.y, fl.side * Math.sin(ORBIT_TILT))
+          .addScaledVector(f.x, -Math.cos(ORBIT_TILT) * Math.sin(ORBIT_LAG))
+          .normalize()
+          .multiplyScalar(Math.min(40, Math.max(d * 2.4, d + 1.4)));
       } else {
         // Behind, above and a little to the side of the satellite, looking forward and down.
         goalTarget.copy(f.p);
@@ -127,7 +143,7 @@ export function CameraRig() {
         goalPos.copy(f.p).addScaledVector(offset, CLOSE_DIST);
       }
       c.target.lerpVectors(fl.fromTarget, goalTarget, k);
-      camera.position.lerpVectors(fl.fromPos, goalPos, k);
+      flightPosition(fl.fromPos, goalPos, k, camera.position);
       if (k >= 1) flight.current = null;
     } else if (closeUp && f) {
       // Ride along: keep the camera's offset fixed in the satellite's orbital frame.

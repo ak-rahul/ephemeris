@@ -10,9 +10,9 @@
 
 <br>
 
-<img src="docs/screenshot.png" alt="Ephemeris: the ISS crossing the Caribbean, its ground track and footprint drawn on the globe, beside a page of its coming passes" width="860">
+<img src="docs/screenshot.png" alt="Ephemeris: the ISS over Patagonia, its orbit ringing the globe with its ground track and footprint, beside a page of its coming passes" width="860">
 
-_Plate I. The station at four hundred kilometres, seen from the Atlantic._
+_Plate I. The station at four hundred kilometres, over Patagonia._
 
 <br>
 

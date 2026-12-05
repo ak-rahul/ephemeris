@@ -106,9 +106,10 @@ const earthFragment = /* glsl */ `
     float lights = texture2D(uNight, vUv).r;
     color += vec3(1.0, 0.72, 0.4) * lights * lights * 1.6 * (1.0 - smoothstep(-0.22, 0.04, ndl));
 
-    // Sun glint on open water.
+    // Sun glint on open water: a tight core just over 1.0 (a touch of bloom) in a soft sheen.
+    // Brighter, it bloomed into a disc that read as a second Sun on the surface.
     vec3 h = normalize(uSunDir + v);
-    float spec = pow(max(dot(n, h), 0.0), 220.0) * 0.9 + pow(max(dot(n, h), 0.0), 18.0) * 0.05;
+    float spec = pow(max(dot(n, h), 0.0), 600.0) * 0.5 + pow(max(dot(n, h), 0.0), 40.0) * 0.08;
     color += vec3(1.0, 0.9, 0.75) * spec * water * dayMix;
 
     // Atmospheric haze toward the limb: sunlight scattered blue by day, nothing at night.

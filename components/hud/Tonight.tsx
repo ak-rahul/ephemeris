@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useSimTime } from '@/hooks/use-clock';
 import { sightingsStart, useSightings } from '@/hooks/use-sightings';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
 import { clock } from '@/lib/clock';
@@ -34,6 +35,8 @@ export function Tonight() {
   // Window start, fixed until the user refreshes, so rows do not move while being read.
   const [start, setStart] = useState(() => sightingsStart(observer));
   const { sightings, done, error } = useSightings(satellites, observer, start);
+  // Rows stay put while the list is read; ones already over are dimmed, not removed.
+  const now = useSimTime(15_000);
 
   const shown = useMemo(
     () =>
@@ -133,6 +136,7 @@ export function Tonight() {
               key={`${s.index}-${s.pass.rise.time}`}
               sighting={s}
               newDay={i === 0 || formatLocalDay(seenFrom(s)) !== formatLocalDay(seenFrom(shown[i - 1]))}
+              over={(s.pass.visibleUntil ?? s.pass.set.time) < now}
               onSelect={() => select(s.index)}
             />
           ))}
@@ -147,7 +151,18 @@ export function Tonight() {
   );
 }
 
-function SightingRow({ sighting, newDay, onSelect }: { sighting: Sighting; newDay: boolean; onSelect: () => void }) {
+function SightingRow({
+  sighting,
+  newDay,
+  over,
+  onSelect,
+}: {
+  sighting: Sighting;
+  newDay: boolean;
+  /** The pass has already ended. */
+  over: boolean;
+  onSelect: () => void;
+}) {
   const sat = useApp((s) => s.satellites[sighting.index]);
   const { pass } = sighting;
   const from = seenFrom(sighting);
@@ -161,7 +176,10 @@ function SightingRow({ sighting, newDay, onSelect }: { sighting: Sighting; newDa
       <button
         type="button"
         onClick={onSelect}
-        className="w-full rounded-sm border-b border-rule px-1 py-2 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring"
+        className={cn(
+          'w-full rounded-sm border-b border-rule px-1 py-2 text-left transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-ring',
+          over && 'opacity-45',
+        )}
       >
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2.5 text-sm">
@@ -178,9 +196,13 @@ function SightingRow({ sighting, newDay, onSelect }: { sighting: Sighting; newDa
           <span>
             {compass(pass.rise.azimuthDeg)} to {compass(pass.set.azimuthDeg)}
           </span>
-          <span className="text-wada-green">
-            {until - from < 30_000 ? 'briefly visible' : `visible ${formatDuration((until - from) / 1000)}`}
-          </span>
+          {over ? (
+            <span>over</span>
+          ) : (
+            <span className="text-wada-green">
+              {until - from < 30_000 ? 'briefly visible' : `visible ${formatDuration((until - from) / 1000)}`}
+            </span>
+          )}
         </div>
       </button>
     </li>
