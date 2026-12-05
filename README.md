@@ -66,6 +66,7 @@ _with thanks to_
 |          _Earth_ | NASA Blue Marble and Black Marble, GEBCO relief                                                                      |
 |          _stars_ | the Yale Bright Star Catalogue                                                                                       |
 | _ISS and Hubble_ | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources)                                                       |
+|         _places_ | [GeoNames](https://www.geonames.org), CC BY 4.0                                                                      |
 |        _colours_ | Sanzo Wada, _A Dictionary of Color Combinations_, no. 139                                                            |
 
 <br>

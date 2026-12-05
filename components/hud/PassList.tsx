@@ -1,7 +1,7 @@
 'use client';
 
 import { CalendarPlus, ChevronDown, Eye, EyeOff, FastForward, MapPin, Moon, RefreshCw, Sun } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,7 +10,7 @@ import type { Tracked } from '@/hooks/use-satrec';
 import { clock } from '@/lib/clock';
 import { DAY_MS, MINUTE_MS } from '@/lib/orbit/constants';
 import { downloadPassIcs } from '@/lib/ics';
-import { compass, formatDuration, formatKm, formatLocalDay, formatLocalTime, formatRelative } from '@/lib/format';
+import { compass, formatDistance, formatDuration, formatLocalDay, formatLocalTime, formatRelative } from '@/lib/format';
 import { formatMagnitude, peakMagnitude, standardMagnitude } from '@/lib/orbit/magnitude';
 import { passTrack, predictPasses, type Pass, type PassPoint, type TrackPoint } from '@/lib/orbit/passes';
 import type { Observer } from '@/lib/orbit/propagate';
@@ -158,6 +158,24 @@ function PassRow({ pass, tracked, observer, zone }: RowProps) {
 
 function PassDetails({ pass, tracked, observer, zone }: RowProps) {
   const track = useMemo(() => passTrack(tracked.satrec, observer, pass), [tracked, observer, pass]);
+  const units = useApp((s) => s.units);
+  const setShownPass = useApp((s) => s.setShownPass);
+
+  // While open, the globe draws the ground this pass crosses. The last pass opened is the one drawn.
+  useEffect(() => {
+    if (pass.continuesAfterEnd) return;
+    const shown = {
+      index: tracked.sat.index,
+      rise: pass.rise.time,
+      set: pass.set.time,
+      visibleFrom: pass.visibleFrom,
+      visibleUntil: pass.visibleUntil,
+    };
+    setShownPass(shown);
+    return () => {
+      if (useApp.getState().shownPass === shown) setShownPass(null);
+    };
+  }, [pass, tracked, setShownPass]);
   const peak = track.reduce<TrackPoint | undefined>((a, p) => (!a || p.elevationDeg > a.elevationDeg ? p : a), undefined);
   const rows: [string, PassPoint][] = [
     ['Rise', pass.rise],
@@ -201,7 +219,7 @@ function PassDetails({ pass, tracked, observer, zone }: RowProps) {
         </tbody>
       </table>
       <div className="space-y-0.5 text-xs text-ink-3">
-        <p>Closest approach {formatKm(pass.peak.rangeKm)}</p>
+        <p>Closest approach {formatDistance(pass.peak.rangeKm, units)}</p>
         {pass.visibleFrom && pass.visibleUntil && (
           <p className="text-wada-green">
             Visible from {formatLocalTime(pass.visibleFrom, false, zone)} to {formatLocalTime(pass.visibleUntil, false, zone)}

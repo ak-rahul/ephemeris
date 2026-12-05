@@ -26,7 +26,13 @@ export interface SightingsState {
 const IDLE: SightingsState = { sightings: [], done: false, error: null };
 
 /** A result kept across remounts (selecting a satellite swaps the page), so coming back does not recalculate. */
-let kept: { satellites: Satellite[]; observer: Observer; start: number; state: SightingsState } | null = null;
+let kept: {
+  satellites: Satellite[];
+  observer: Observer;
+  start: number;
+  starred: readonly number[];
+  state: SightingsState;
+} | null = null;
 /** How long a kept result is still offered as current. */
 const KEEP_MS = 15 * MINUTE_MS;
 
@@ -37,30 +43,43 @@ export function sightingsStart(observer: Observer | null): number {
   return Math.floor(now / MINUTE_MS) * MINUTE_MS;
 }
 
-function keptFor(satellites: Satellite[], observer: Observer | null, start: number): SightingsState | null {
-  return kept && kept.satellites === satellites && kept.observer === observer && kept.start === start ? kept.state : null;
+function keptFor(
+  satellites: Satellite[],
+  observer: Observer | null,
+  start: number,
+  starred: readonly number[],
+): SightingsState | null {
+  return kept && kept.satellites === satellites && kept.observer === observer && kept.start === start && kept.starred === starred
+    ? kept.state
+    : null;
 }
 
 /**
- * Naked-eye passes of the brightest satellites over the observer, for a day
- * from `start` (five days for the landmarks). Computed in a worker.
+ * Naked-eye passes of the brightest satellites and the starred ones (NORAD
+ * numbers) over the observer, for a day from `start` (five days for the
+ * landmarks). Computed in a worker.
  */
-export function useSightings(satellites: Satellite[], observer: Observer | null, start: number): SightingsState {
+export function useSightings(
+  satellites: Satellite[],
+  observer: Observer | null,
+  start: number,
+  starred: readonly number[],
+): SightingsState {
   const candidates = useMemo(() => {
-    return sightingCandidates(satellites, start).map((s) => ({
+    return sightingCandidates(satellites, start, new Set(starred)).map((s) => ({
       index: s.index,
       omm: s.omm,
       durationMs: isLandmark(s) ? LANDMARK_LOOKAHEAD_MS : SIGHTING_WINDOW_MS,
       standardMag: standardMagnitude(s.noradId),
     }));
-  }, [satellites, start]);
+  }, [satellites, start, starred]);
   // Each result is tagged with the inputs it answers, so a stale one is never shown for new inputs.
   const [result, setResult] = useState<{ for: object; state: SightingsState } | null>(null);
-  const inputs = useMemo(() => ({ satellites, observer, start }), [satellites, observer, start]);
-  const hit = keptFor(satellites, observer, start);
+  const inputs = useMemo(() => ({ satellites, observer, start, starred }), [satellites, observer, start, starred]);
+  const hit = keptFor(satellites, observer, start, starred);
 
   useEffect(() => {
-    if (!observer || candidates.length === 0 || keptFor(satellites, observer, start)?.done) return;
+    if (!observer || candidates.length === 0 || keptFor(satellites, observer, start, starred)?.done) return;
     const worker = new Worker(new URL('../lib/worker/sightings.worker.ts', import.meta.url), { type: 'module' });
     let found: Sighting[] = [];
 
@@ -71,7 +90,7 @@ export function useSightings(satellites: Satellite[], observer: Observer | null,
       const state = { sightings: orderSightings(found), done: e.data.done, error: null };
       setResult({ for: inputs, state });
       if (e.data.done) {
-        kept = { satellites, observer, start, state };
+        kept = { satellites, observer, start, starred, state };
         worker.terminate();
       }
     };
@@ -82,7 +101,7 @@ export function useSightings(satellites: Satellite[], observer: Observer | null,
     };
     worker.postMessage({ observer, start, candidates } satisfies SightingsRequest);
     return () => worker.terminate();
-  }, [candidates, inputs, satellites, observer, start]);
+  }, [candidates, inputs, satellites, observer, start, starred]);
 
   if (!observer) return IDLE;
   if (hit?.done) return hit;

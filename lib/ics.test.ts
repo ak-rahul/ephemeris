@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldLine, icsStamp, passFileName, passToIcs } from './ics';
+import { foldLine, icsStamp, passesToIcs, passFileName, passToIcs } from './ics';
 import type { Pass } from './orbit/passes';
 
 const T = Date.UTC(2026, 11, 5, 18, 30, 0);
@@ -65,6 +65,25 @@ describe('passToIcs', () => {
     expect(ics).toContain('GEO:51.4779;-0.0015');
     expect(ics).toContain('TRIGGER:-PT10M');
     expect(ics).toContain('UID:25544-20261205T183000Z@ephemeris');
+  });
+});
+
+describe('passesToIcs', () => {
+  it('writes one calendar with an event for each pass', () => {
+    const later = { ...pass, rise: { ...pass.rise, time: T + 5_400_000 }, visibility: 'eclipsed' as const };
+    const ics = passesToIcs(
+      [
+        { sat: { name: 'ISS (ZARYA)', noradId: 25544 }, pass },
+        { sat: { name: 'HST', noradId: 20580 }, pass: later },
+      ],
+      observer,
+      T,
+    );
+    expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain('UID:25544-20261205T183000Z@ephemeris');
+    expect(ics).toContain('UID:20580-20261205T200000Z@ephemeris');
+    expect(ics.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n')).toBe(true);
   });
 });
 

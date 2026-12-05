@@ -20,8 +20,49 @@ export function formatInt(n: number): string {
   return intFormat.format(n);
 }
 
-export function formatKm(km: number): string {
-  return `${intFormat.format(km)} km`;
+/** Kilometres or statute miles. */
+export type Units = 'km' | 'mi';
+export const KM_PER_MILE = 1.609344;
+/** Where road signs are in miles, distances default to miles. */
+const MILE_REGIONS = new Set(['US', 'GB', 'LR', 'MM']);
+
+/** The units a reader with this locale ("en-US", "en-GB", "fr") most likely thinks in. */
+export function defaultUnits(locale: string): Units {
+  let region: string | undefined;
+  try {
+    region = new Intl.Locale(locale).maximize().region;
+  } catch {
+    // An unparseable locale: kilometres, as most of the world.
+  }
+  return region && MILE_REGIONS.has(region) ? 'mi' : 'km';
+}
+
+/** A distance in kilometres, as a number in the reader's units. */
+export function inUnits(km: number, units: Units): number {
+  return units === 'mi' ? km / KM_PER_MILE : km;
+}
+
+/** A distance in the reader's units, with `digits` decimals: "408 km", "253 mi", "15.5 mi". */
+export function formatDistance(km: number, units: Units, digits = 0): string {
+  const n = inUnits(km, units);
+  const text = digits ? n.toFixed(digits) : intFormat.format(n);
+  return `${text} ${units}`;
+}
+
+/** A short distance, under a kilometre in metres or feet: an orbit fit's error. */
+export function formatShortDistance(km: number, units: Units): string {
+  if (km >= 1) return formatDistance(km, units);
+  return units === 'mi' ? `${Math.round((km * 1000) / 0.3048)} ft` : `${Math.round(km * 1000)} m`;
+}
+
+/** An orbital speed: per second set large, per hour as the everyday figure. */
+export function speedParts(kmS: number, units: Units): { value: string; unit: string; perHour: string } {
+  const perS = inUnits(kmS, units);
+  return {
+    value: perS.toFixed(2),
+    unit: `${units}/s`,
+    perHour: `${intFormat.format(perS * 3600)} ${units === 'mi' ? 'mph' : 'km/h'}`,
+  };
 }
 
 /** "4m 12s", "1h 03m", "2d 5h" */

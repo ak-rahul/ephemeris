@@ -88,13 +88,17 @@ export function orderSightings(sightings: Sighting[]): Sighting[] {
 
 /**
  * The satellites whose passes the sightings list is reckoned from, the
- * stations and Hubble first: the naked-eye candidates, and a Starlink train
- * followed through the satellite in its middle (the rest fly the same path
- * minutes either side).
+ * stations and Hubble first: the naked-eye candidates, the ones the reader
+ * has starred (by NORAD number), and a Starlink train followed through the
+ * satellite in its middle (the rest fly the same path minutes either side).
  */
-export function sightingCandidates(satellites: readonly Satellite[], start: number): Satellite[] {
+export function sightingCandidates(
+  satellites: readonly Satellite[],
+  start: number,
+  starred: ReadonlySet<number> = new Set(),
+): Satellite[] {
   const leads = new Set(starlinkTrains(satellites, start).map((t) => t.lead));
   return satellites
-    .filter((s) => isNakedEyeCandidate(s) || leads.has(s.index))
+    .filter((s) => isNakedEyeCandidate(s) || starred.has(s.noradId) || leads.has(s.index))
     .sort((a, b) => Number(isLandmark(b)) - Number(isLandmark(a)));
 }

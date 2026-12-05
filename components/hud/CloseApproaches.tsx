@@ -6,7 +6,7 @@ import { useSimClock } from '@/hooks/use-clock';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import type { Satellite } from '@/lib/catalog/types';
 import { clock } from '@/lib/clock';
-import { formatInt, formatLocalDay, formatLocalTime } from '@/lib/format';
+import { formatDistance, formatInt, formatLocalDay, formatLocalTime } from '@/lib/format';
 import { APPROACH_KM, approachCandidates, type Approach } from '@/lib/orbit/approaches';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
@@ -28,6 +28,7 @@ const MOVED_MS = HOUR_MS;
  * takes a while.
  */
 export function CloseApproaches({ sat }: { sat: Satellite }) {
+  const units = useApp((s) => s.units);
   const satellites = useApp((s) => s.satellites);
   const select = useApp((s) => s.select);
   const { zone } = usePassZone();
@@ -75,8 +76,8 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
         Close approaches
       </h3>
       <p className="mt-1.5 text-xs text-ink-3">
-        Objects passing within {APPROACH_KM} km in the next 24 hours. Public elements are good to a kilometre or so at best, and
-        worse days from their epoch: operators screen with far finer data.
+        Objects passing within {formatDistance(APPROACH_KM, units)} in the next 24 hours. Public elements are good to a kilometre
+        or so at best, and worse days from their epoch: operators screen with far finer data.
       </p>
 
       {state.status === 'idle' && (
@@ -128,7 +129,7 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
                     {formatLocalDay(a.time, zone)}, {formatLocalTime(a.time, false, zone)}
                   </span>
                   <span className="w-16 shrink-0 text-right font-mono text-xs tabular-nums text-wada-cinnamon">
-                    {a.distanceKm.toFixed(1)} km
+                    {formatDistance(a.distanceKm, units, 1)}
                   </span>
                 </button>
               </li>

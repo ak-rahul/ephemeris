@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, ExternalLink, ScanEye, TriangleAlert, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, ScanEye, Star, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,11 +13,24 @@ import { useSatcat } from '@/hooks/use-satcat';
 import { useTracked, type Tracked } from '@/hooks/use-satrec';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
 import { LAUNCH_SITES, OBJECT_TYPES, OPS_STATUS, OWNERS, sizeFromRcs } from '@/lib/catalog/satcat';
-import { compass, formatDuration, formatInt, formatKm, formatLat, formatLon, formatRelative, formatUtc } from '@/lib/format';
+import {
+  compass,
+  formatDistance,
+  formatDuration,
+  formatInt,
+  formatLat,
+  formatLon,
+  formatRelative,
+  formatShortDistance,
+  formatUtc,
+  inUnits,
+  speedParts,
+} from '@/lib/format';
 import type { OrbitClass } from '@/lib/orbit/elements';
 import { lookAnglesAt, telemetryAt } from '@/lib/orbit/propagate';
 import { ommEpochMs, ommToTle } from '@/lib/orbit/omm';
 import { useApp, useSelectedSatellite } from '@/lib/store';
+import { cn } from '@/lib/utils';
 import { CloseApproaches } from './CloseApproaches';
 import { PassList } from './PassList';
 import { ShareButton } from './ShareButton';
@@ -32,6 +45,8 @@ export function SatellitePanel() {
   const select = useApp((s) => s.select);
   const follow = useApp((s) => s.follow);
   const setFollow = useApp((s) => s.setFollow);
+  const starred = useApp((s) => sat !== null && s.favourites.includes(sat.noradId));
+  const toggleFavourite = useApp((s) => s.toggleFavourite);
 
   if (!sat) return null;
   const category = CATEGORY_BY_ID.get(sat.category);
@@ -46,6 +61,20 @@ export function SatellitePanel() {
             <span className="truncate">{category?.label}</span>
           </p>
           <div className="-mr-2 flex shrink-0 gap-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  size="sm"
+                  pressed={starred}
+                  onPressedChange={() => toggleFavourite(sat.noradId)}
+                  aria-label="Star"
+                  className="data-[state=on]:text-wada-naples"
+                >
+                  <Star className={cn(starred && 'fill-current')} />
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>{starred ? 'Starred: first in Find, its passes in Tonight' : 'Star it'}</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Toggle size="sm" pressed={follow} onPressedChange={setFollow} aria-label="Close-up view">
@@ -141,12 +170,14 @@ const ORBIT_NAMES: Record<OrbitClass, string> = {
 /** Altitude and speed, set large: the two readings the panel leads with. */
 function Readout({ tracked }: { tracked: Tracked }) {
   const t = useSimTime(250);
+  const units = useApp((s) => s.units);
   const tel = telemetryAt(tracked.satrec, t);
   if (!tel) return <p className="px-4 py-4 text-sm text-ink-2 lg:px-6">No valid position at this time.</p>;
+  const speed = speedParts(tel.speedKmS, units);
   return (
     <dl className="grid grid-cols-2 gap-4 px-4 py-4 lg:px-6">
-      <Figure label="Altitude" value={formatInt(tel.altKm)} unit="km" />
-      <Figure label="Speed" value={tel.speedKmS.toFixed(2)} unit="km/s" hint={`${formatInt(tel.speedKmS * 3600)} km/h`} />
+      <Figure label="Altitude" value={formatInt(inUnits(tel.altKm, units))} unit={units} />
+      <Figure label="Speed" value={speed.value} unit={speed.unit} hint={speed.perHour} />
     </dl>
   );
 }
@@ -154,6 +185,7 @@ function Readout({ tracked }: { tracked: Tracked }) {
 function LiveTab({ tracked }: { tracked: Tracked }) {
   const t = useSimTime(250);
   const observer = useApp((s) => s.observer);
+  const units = useApp((s) => s.units);
   const setLocationOpen = useApp((s) => s.setLocationOpen);
   const tel = telemetryAt(tracked.satrec, t);
   const look = observer ? lookAnglesAt(tracked.satrec, observer, t) : null;
@@ -178,7 +210,7 @@ function LiveTab({ tracked }: { tracked: Tracked }) {
               hint={look.elevationDeg > 0 ? 'above your horizon' : 'below your horizon'}
             />
             <Stat label="Azimuth" value={`${look.azimuthDeg.toFixed(1)}° ${compass(look.azimuthDeg)}`} />
-            <Stat label="Range" value={formatKm(look.rangeKm)} />
+            <Stat label="Range" value={formatDistance(look.rangeKm, units)} />
           </StatGrid>
         ) : (
           <p className="mt-1 text-sm text-ink-2">
@@ -195,6 +227,7 @@ function LiveTab({ tracked }: { tracked: Tracked }) {
 
 function OrbitTab({ tracked }: { tracked: Tracked }) {
   const e = tracked.elements;
+  const units = useApp((s) => s.units);
   return (
     <>
       <StatGrid>
@@ -204,10 +237,10 @@ function OrbitTab({ tracked }: { tracked: Tracked }) {
           value={`${e.inclinationDeg.toFixed(2)}°`}
           hint={e.inclinationDeg > 90 ? 'retrograde' : 'prograde'}
         />
-        <Stat label="Apogee" value={formatKm(e.apogeeKm)} />
-        <Stat label="Perigee" value={formatKm(e.perigeeKm)} />
+        <Stat label="Apogee" value={formatDistance(e.apogeeKm, units)} />
+        <Stat label="Perigee" value={formatDistance(e.perigeeKm, units)} />
         <Stat label="Eccentricity" value={e.eccentricity.toFixed(5)} />
-        <Stat label="Semi-major axis" value={formatKm(e.semiMajorAxisKm)} />
+        <Stat label="Semi-major axis" value={formatDistance(e.semiMajorAxisKm, units)} />
         <Stat label="RAAN" value={`${e.raanDeg.toFixed(2)}°`} hint="right ascension of node" />
         <Stat label="Arg. of perigee" value={`${e.argPerigeeDeg.toFixed(2)}°`} />
       </StatGrid>
@@ -219,6 +252,7 @@ function OrbitTab({ tracked }: { tracked: Tracked }) {
 function DataTab({ tracked }: { tracked: Tracked }) {
   const { sat } = tracked;
   const now = useRealTime(60_000);
+  const units = useApp((s) => s.units);
   const epoch = ommEpochMs(sat.omm);
   const ageDays = (now - epoch) / 86_400_000;
   const tle = ommToTle(sat.omm);
@@ -237,7 +271,7 @@ function DataTab({ tracked }: { tracked: Tracked }) {
             value={sat.supplemental ? 'Operator ephemeris' : 'Public catalog'}
             hint={
               sat.supplemental
-                ? `${sat.supplemental.source}${sat.supplemental.rmsKm !== null ? `, fit RMS ${formatMetres(sat.supplemental.rmsKm)}` : ''}`
+                ? `${sat.supplemental.source}${sat.supplemental.rmsKm !== null ? `, fit RMS ${formatShortDistance(sat.supplemental.rmsKm, units)}` : ''}`
                 : '18th Space Defense Sqn via CelesTrak'
             }
           />
@@ -291,10 +325,6 @@ ${tle[1]}`}
       </div>
     </div>
   );
-}
-
-function formatMetres(km: number): string {
-  return km < 1 ? `${Math.round(km * 1000)} m` : formatKm(km);
 }
 
 function CodeBlock({ label, text }: { label: string; text: string }) {

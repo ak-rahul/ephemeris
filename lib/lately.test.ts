@@ -115,6 +115,13 @@ describe('starlinkTrains', () => {
     expect(list.map((s) => s.index)).toEqual([iss.index, bright.index, train[6].index]);
   });
 
+  it('adds the starred satellites, by NORAD number', () => {
+    const plain = sat({});
+    const other = sat({});
+    const list = sightingCandidates([plain, other], Date.parse('2026-12-01T00:00:00Z'), new Set([other.noradId]));
+    expect(list.map((s) => s.index)).toEqual([other.index]);
+  });
+
   it('only counts Starlink', () => {
     const others = launch('2026-210', 20, 1).map((s) => ({ ...s, category: 'oneweb' }));
     expect(starlinkTrains(others, Date.parse('2026-12-01T00:00:00Z'))).toEqual([]);

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarPlus, Cloud, Eye, RefreshCw } from 'lucide-react';
+import { CalendarPlus, Cloud, Eye, RefreshCw, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AlertButton } from './AlertButton';
@@ -13,10 +13,11 @@ import { useClouds } from '@/hooks/use-clouds';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import { sightingsStart, useSightings } from '@/hooks/use-sightings';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
+import type { Satellite } from '@/lib/catalog/types';
 import { clock } from '@/lib/clock';
 import { cloudCoverAt, cloudWords } from '@/lib/clouds';
 import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/format';
-import { downloadPassIcs } from '@/lib/ics';
+import { downloadPassesIcs, downloadPassIcs } from '@/lib/ics';
 import { formatMagnitude } from '@/lib/orbit/magnitude';
 import { darkSkyFrom, skyObjects, visibleSkyObjects } from '@/lib/sky';
 import { MINUTE_MS } from '@/lib/orbit/constants';
@@ -49,10 +50,11 @@ export function Tonight() {
   const observer = useApp((s) => s.observer);
   const satellites = useApp((s) => s.satellites);
   const select = useApp((s) => s.select);
+  const favourites = useApp((s) => s.favourites);
   const [scope, setScope] = useState<Scope>(lastScope);
   // Window start, fixed until the user refreshes, so rows do not move while being read.
   const [start, setStart] = useState(() => sightingsStart(observer));
-  const { sightings, done, error } = useSightings(satellites, observer, start);
+  const { sightings, done, error } = useSightings(satellites, observer, start, favourites);
   const { zone, note } = usePassZone();
   // Rows stay put while the list is read; ones already over are dimmed, not removed.
   // Read more often while time runs fast or is scrubbed, so the list is seen to go stale promptly.
@@ -68,10 +70,10 @@ export function Tonight() {
       sightings.filter((s) => {
         const sat = satellites[s.index];
         if (!sat || seenFrom(s) >= start + SIGHTING_WINDOW_MS) return false;
-        if (isLandmark(sat) || trains.has(s.index)) return true;
+        if (isLandmark(sat) || trains.has(s.index) || favourites.includes(sat.noradId)) return true;
         return scope === 'all' && s.pass.peak.elevationDeg >= MIN_PEAK_FAINT_DEG;
       }),
-    [sightings, satellites, scope, start, trains],
+    [sightings, satellites, scope, start, trains, favourites],
   );
   // The Moon and planets up when the first pass begins (the bright points a reader may take for a satellite),
   // or once the sky is dark when nothing passes: something to look at all the same.
@@ -95,6 +97,18 @@ export function Tonight() {
   const recalculate = () => {
     setStart(Math.floor(clock.now() / MINUTE_MS) * MINUTE_MS);
     refresh();
+  };
+
+  const ahead = shown.slice(0, LIST_LIMIT).filter((s) => seenUntil(s) >= now);
+  const addAll = () => {
+    if (!observer) return;
+    downloadPassesIcs(
+      ahead.map((s) => ({
+        sat: trains.has(s.index) ? starlinkTrainFor(satellites[s.index]) : satellites[s.index],
+        pass: s.pass,
+      })),
+      observer,
+    );
   };
 
   if (!observer) return null;
@@ -144,9 +158,23 @@ export function Tonight() {
           {scope === 'all' && `, faint objects above ${MIN_PEAK_FAINT_DEG}°`}
           {note && `, ${note}`}
         </span>
-        <Button variant="ghost" size="icon" className="size-7" aria-label="Recalculate from current time" onClick={recalculate}>
-          <RefreshCw className="size-3.5" />
-        </Button>
+        <span className="flex">
+          {done && !stale && ahead.length > 1 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={`Add all ${ahead.length} passes to your calendar`}
+              title="Add all to calendar"
+              onClick={addAll}
+            >
+              <CalendarPlus className="size-3.5" />
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" className="size-7" aria-label="Recalculate from current time" onClick={recalculate}>
+            <RefreshCw className="size-3.5" />
+          </Button>
+        </span>
       </div>
 
       {stale && (
@@ -186,7 +214,7 @@ export function Tonight() {
             <p className="flex items-start gap-2">
               <Eye className="mt-0.5 size-4 shrink-0" />
               {scope === 'landmarks'
-                ? 'No station, Hubble or Starlink train passes in a dark sky in the next day.'
+                ? `No station, Hubble${favourites.length ? ', starred satellite' : ''} or Starlink train passes in a dark sky in the next day.`
                 : 'Nothing bright passes in a dark sky in the next day. Near midsummer at high latitudes, the sky never gets dark enough.'}
             </p>
             {scope === 'landmarks' && next && (
@@ -255,6 +283,7 @@ function SightingRow({
 }) {
   const sat = useApp((s) => s.satellites[sighting.index]);
   const observer = useApp((s) => s.observer);
+  const starred = useApp((s) => sat !== undefined && s.favourites.includes(sat.noradId));
   const { pass, magnitude } = sighting;
   const from = seenFrom(sighting);
   const until = seenUntil(sighting);
@@ -273,9 +302,10 @@ function SightingRow({
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5 text-sm">
               <span className="size-2.5 shrink-0 translate-y-px" style={{ background: category?.color }} aria-hidden />
-              <span className={cn('truncate', (isLandmark(sat) || train) && 'font-medium')}>
+              <span className={cn('truncate', (isLandmark(sat) || train || starred) && 'font-medium')}>
                 {train ? 'Starlink train' : sat.name}
               </span>
+              {starred && <Star className="size-3 shrink-0 fill-current text-wada-naples" aria-label="Starred" />}
             </span>
             <span className="shrink-0 font-mono text-sm tabular-nums">{formatLocalTime(from, false, zone)}</span>
           </div>
@@ -327,7 +357,7 @@ function SightingRow({
             className="my-auto size-8 shrink-0 text-ink-3 hover:text-ink"
             aria-label={`Add the ${sat.name} pass at ${formatLocalTime(from, false, zone)} to your calendar`}
             title="Add to calendar"
-            onClick={() => downloadPassIcs(sat, pass, observer)}
+            onClick={() => downloadPassIcs(train ? starlinkTrainFor(sat) : sat, pass, observer)}
           >
             <CalendarPlus className="size-3.5" />
           </Button>
@@ -335,4 +365,9 @@ function SightingRow({
       </div>
     </li>
   );
+}
+
+/** A Starlink train, named for the calendar by the satellite in its middle that its pass is reckoned from. */
+function starlinkTrainFor(lead: Satellite): { name: string; noradId: number } {
+  return { name: `Starlink train (${lead.name})`, noradId: lead.noradId };
 }

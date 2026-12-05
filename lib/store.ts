@@ -7,9 +7,21 @@ import type { CatalogResponse, Satellite } from '@/lib/catalog/types';
 import { decodeCatalog } from '@/lib/catalog/wire';
 import { isLowPowerDevice } from '@/lib/device';
 import { orbitOf } from '@/lib/filters';
+import { defaultUnits, type Units } from '@/lib/format';
 import { dedupedStorage, syncAcrossTabs } from '@/lib/prefs-storage';
 import type { OrbitClass } from '@/lib/orbit/elements';
 import type { Observer } from '@/lib/orbit/propagate';
+
+/** A pass opened on a satellite's page, drawn on the globe as the stretch of ground the satellite crosses in it. */
+export interface ShownPass {
+  /** Index of the satellite, into the catalog. */
+  index: number;
+  rise: number;
+  set: number;
+  /** The naked-eye part, if any. */
+  visibleFrom?: number;
+  visibleUntil?: number;
+}
 
 export interface Layers {
   orbit: boolean;
@@ -44,6 +56,12 @@ interface AppState {
   alerts: PassAlert[];
   /** Ask for the cloud forecast for Tonight's passes. Off until turned on: it sends the (rounded) location out. */
   cloudForecast: boolean;
+  /** Starred satellites, by NORAD number (indexes change when the catalog is refreshed). */
+  favourites: number[];
+  /** Distances and speeds in kilometres or miles. */
+  units: Units;
+  /** The pass opened on the selected satellite's page, if any. */
+  shownPass: ShownPass | null;
 
   searchOpen: boolean;
   locationOpen: boolean;
@@ -70,6 +88,10 @@ interface AppState {
   /** Clear the alerts with these keys (alertKey). */
   removeAlerts: (keys: string[]) => void;
   setCloudForecast: (on: boolean) => void;
+  /** Star a satellite, or unstar it if starred. */
+  toggleFavourite: (noradId: number) => void;
+  setUnits: (units: Units) => void;
+  setShownPass: (pass: ShownPass | null) => void;
   setSearchOpen: (open: boolean) => void;
   setLocationOpen: (open: boolean) => void;
   setSkyViewOpen: (open: boolean) => void;
@@ -99,6 +121,9 @@ export const useApp = create<AppState>()(
       cinematic: defaultCinematic(),
       alerts: [],
       cloudForecast: false,
+      favourites: [],
+      units: typeof navigator === 'undefined' ? 'km' : defaultUnits(navigator.language),
+      shownPass: null,
 
       searchOpen: false,
       locationOpen: false,
@@ -134,12 +159,17 @@ export const useApp = create<AppState>()(
         }
       },
 
-      select: (index) => set({ selected: index, follow: index === null ? false : get().follow }),
+      select: (index) =>
+        set({
+          selected: index,
+          follow: index === null ? false : get().follow,
+          shownPass: index === get().shownPass?.index ? get().shownPass : null,
+        }),
 
       selectByNorad: (noradId) => {
         const index = get().byNorad.get(noradId);
         if (index === undefined) return false;
-        set({ selected: index });
+        get().select(index);
         return true;
       },
 
@@ -169,6 +199,12 @@ export const useApp = create<AppState>()(
       toggleAlert: (alert) => set((s) => ({ alerts: toggleAlert(s.alerts, alert) })),
       removeAlerts: (keys) => set((s) => ({ alerts: s.alerts.filter((a) => !keys.includes(alertKey(a))) })),
       setCloudForecast: (cloudForecast) => set({ cloudForecast }),
+      toggleFavourite: (noradId) =>
+        set((s) => ({
+          favourites: s.favourites.includes(noradId) ? s.favourites.filter((id) => id !== noradId) : [...s.favourites, noradId],
+        })),
+      setUnits: (units) => set({ units }),
+      setShownPass: (shownPass) => set({ shownPass }),
       setSearchOpen: (searchOpen) => set({ searchOpen }),
       setLocationOpen: (locationOpen) => set({ locationOpen }),
       setSkyViewOpen: (skyViewOpen) => set({ skyViewOpen }),
@@ -186,6 +222,8 @@ export const useApp = create<AppState>()(
         cinematic: s.cinematic,
         alerts: s.alerts,
         cloudForecast: s.cloudForecast,
+        favourites: s.favourites,
+        units: s.units,
       }),
     },
   ),

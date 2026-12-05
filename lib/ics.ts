@@ -36,12 +36,10 @@ export function foldLine(line: string): string {
 
 const where = (deg: number, azimuthDeg: number) => `${Math.max(0, deg).toFixed(0)}° ${compass(azimuthDeg)}`;
 
-/**
- * One pass as a calendar event. When part of it is naked-eye visible the
- * event covers only that part, since that is when to be outside; otherwise
- * rise to set. A reminder fires ten minutes before.
- */
-export function passToIcs(sat: { name: string; noradId: number }, pass: Pass, observer: Observer, now = Date.now()): string {
+type IcsSatellite = { name: string; noradId: number };
+
+/** The VEVENT lines of one pass (see passToIcs). */
+function passEvent(sat: IcsSatellite, pass: Pass, observer: Observer, now: number): string[] {
   const visible = pass.visibility === 'visible' && pass.visibleFrom != null && pass.visibleUntil != null;
   const start = visible ? pass.visibleFrom! : pass.rise.time;
   const end = visible ? pass.visibleUntil! : pass.set.time;
@@ -52,13 +50,7 @@ export function passToIcs(sat: { name: string; noradId: number }, pass: Pass, ob
     `Sets ${where(pass.set.elevationDeg, pass.set.azimuthDeg)}`,
     `NORAD ${sat.noradId}. Predicted by Ephemeris from the latest elements; times can drift by a minute or two.`,
   ].join('\n');
-
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Ephemeris//Pass prediction//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+  return [
     'BEGIN:VEVENT',
     `UID:${sat.noradId}-${icsStamp(pass.rise.time)}@ephemeris`,
     `DTSTAMP:${icsStamp(now)}`,
@@ -73,21 +65,53 @@ export function passToIcs(sat: { name: string; noradId: number }, pass: Pass, ob
     'TRIGGER:-PT10M',
     'END:VALARM',
     'END:VEVENT',
+  ];
+}
+
+/**
+ * Passes as one calendar, an event each. When part of a pass is naked-eye
+ * visible its event covers only that part, since that is when to be
+ * outside; otherwise rise to set. A reminder fires ten minutes before each.
+ */
+export function passesToIcs(passes: { sat: IcsSatellite; pass: Pass }[], observer: Observer, now = Date.now()): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Ephemeris//Pass prediction//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...passes.flatMap(({ sat, pass }) => passEvent(sat, pass, observer, now)),
     'END:VCALENDAR',
   ];
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
-/** Save a pass as an .ics file, which every calendar app opens. Browser only. */
-export function downloadPassIcs(sat: { name: string; noradId: number }, pass: Pass, observer: Observer) {
-  const blob = new Blob([passToIcs(sat, pass, observer)], { type: 'text/calendar;charset=utf-8' });
+/** One pass as a calendar event (see passesToIcs). */
+export function passToIcs(sat: IcsSatellite, pass: Pass, observer: Observer, now = Date.now()): string {
+  return passesToIcs([{ sat, pass }], observer, now);
+}
+
+/** Save calendar text as an .ics file, which every calendar app opens. Browser only. */
+function downloadIcs(text: string, fileName: string) {
+  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = passFileName(sat.name, pass);
+  a.download = fileName;
   a.click();
   // Revoke on the next task: some browsers start the download only after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** Save a pass as an .ics file. Browser only. */
+export function downloadPassIcs(sat: IcsSatellite, pass: Pass, observer: Observer) {
+  downloadIcs(passToIcs(sat, pass, observer), passFileName(sat.name, pass));
+}
+
+/** Save several passes as one .ics file, named for the day of the first: passes-20261205.ics. Browser only. */
+export function downloadPassesIcs(passes: { sat: IcsSatellite; pass: Pass }[], observer: Observer) {
+  if (passes.length === 0) return;
+  downloadIcs(passesToIcs(passes, observer), `passes-${icsStamp(passes[0].pass.rise.time).slice(0, 8)}.ics`);
 }
 
 /** A file name for the event: iss-zarya-pass-20261205-1830.ics */

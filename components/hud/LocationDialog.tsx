@@ -1,7 +1,7 @@
 'use client';
 
-import { Crosshair, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Crosshair, Loader2, MapPin } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { formatLat, formatLon } from '@/lib/format';
+import { placeLabel, searchPlaces, type Place, type PlaceRow } from '@/lib/places';
 import { useApp } from '@/lib/store';
 
 export function LocationDialog() {
@@ -25,6 +26,21 @@ export function LocationDialog() {
   );
 }
 
+/** The place list, fetched once on first use and kept (the service worker keeps it offline too). */
+let placeRows: Promise<PlaceRow[]> | null = null;
+function loadPlaces(): Promise<PlaceRow[]> {
+  placeRows ??= fetch('/data/cities.json')
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json() as Promise<PlaceRow[]>;
+    })
+    .catch((err) => {
+      placeRows = null; // try again next time
+      throw err;
+    });
+  return placeRows;
+}
+
 function LocationForm({ onDone }: { onDone: () => void }) {
   const observer = useApp((s) => s.observer);
   const setObserver = useApp((s) => s.setObserver);
@@ -37,10 +53,10 @@ function LocationForm({ onDone }: { onDone: () => void }) {
   const latValid = lat.trim() !== '' && Number.isFinite(latNum) && Math.abs(latNum) <= 90;
   const lonValid = lon.trim() !== '' && Number.isFinite(lonNum) && Math.abs(lonNum) <= 180;
 
-  const done = (latDeg: number, lonDeg: number, altKm = 0) => {
+  const done = (latDeg: number, lonDeg: number, altKm = 0, name?: string) => {
     setObserver({ latDeg, lonDeg, altKm });
     onDone();
-    toast.success('Location set', { description: `${formatLat(latDeg)}, ${formatLon(lonDeg)}` });
+    toast.success('Location set', { description: `${name ? `${name}: ` : ''}${formatLat(latDeg)}, ${formatLon(lonDeg)}` });
   };
 
   const locate = () => {
@@ -77,6 +93,14 @@ function LocationForm({ onDone }: { onDone: () => void }) {
         {locating ? <Loader2 className="motion-safe:animate-spin" /> : <Crosshair />}
         {locating ? 'Locating…' : 'Use my current location'}
       </Button>
+
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <Separator className="flex-1" />
+        or find a place
+        <Separator className="flex-1" />
+      </div>
+
+      <PlaceSearch onChoose={(p) => done(p.latDeg, p.lonDeg, 0, placeLabel(p))} />
 
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <Separator className="flex-1" />
@@ -136,5 +160,77 @@ function LocationForm({ onDone }: { onDone: () => void }) {
         </DialogFooter>
       </form>
     </>
+  );
+}
+
+/** A city or town by name, from a list kept on the device: what is typed is not sent anywhere. */
+function PlaceSearch({ onChoose }: { onChoose: (place: Place) => void }) {
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState<PlaceRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const listId = useId();
+  const wanted = query.trim() !== '';
+
+  useEffect(() => {
+    if (!wanted || rows) return;
+    let live = true;
+    loadPlaces().then(
+      (r) => live && setRows(r),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [wanted, rows]);
+
+  const results = useMemo(() => (rows && wanted ? searchPlaces(rows, query) : []), [rows, query, wanted]);
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="place">City or town</Label>
+      <Input
+        id="place"
+        placeholder="London, Nairobi, São Paulo…"
+        autoComplete="off"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && results.length > 0) {
+            e.preventDefault();
+            onChoose(results[0]);
+          }
+        }}
+        aria-controls={listId}
+        aria-describedby={`${listId}-hint`}
+      />
+      <p id={`${listId}-hint`} className="text-xs text-muted-foreground">
+        {failed
+          ? 'The place list could not be loaded. Enter coordinates instead.'
+          : 'Cities of 100,000 or more and every capital. Add a comma and a country to narrow it: “London, Canada”.'}
+      </p>
+      <ul id={listId} aria-label="Places found" aria-live="polite" className="max-h-56 overflow-y-auto">
+        {wanted && rows && results.length === 0 && (
+          <li className="px-2 py-1.5 text-sm text-muted-foreground">No place by that name. Try a larger town nearby.</li>
+        )}
+        {results.map((p) => (
+          <li key={`${p.name}-${p.latDeg}-${p.lonDeg}`}>
+            <button
+              type="button"
+              onClick={() => onChoose(p)}
+              className="flex w-full items-baseline gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <MapPin className="size-3.5 shrink-0 translate-y-0.5 text-ink-3" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">
+                {p.name}
+                <span className="text-muted-foreground">, {[p.region, p.country].filter(Boolean).join(', ')}</span>
+              </span>
+              <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                {formatLat(p.latDeg, 1)} {formatLon(p.lonDeg, 1)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

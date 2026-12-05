@@ -28,6 +28,8 @@ export function LayersPanel() {
   const layers = useApp((s) => s.layers);
   const cinematic = useApp((s) => s.cinematic);
   const setCinematic = useApp((s) => s.setCinematic);
+  const units = useApp((s) => s.units);
+  const setUnits = useApp((s) => s.setUnits);
   const setLayer = useApp((s) => s.setLayer);
 
   const present = CATEGORIES.filter((c) => counts[c.id]);
@@ -137,6 +139,16 @@ export function LayersPanel() {
             <span className="block text-xs font-normal text-ink-3">Glow, smoothing and vignette. Uses more GPU.</span>
           </span>
           <Switch id="cinematic" checked={cinematic} onCheckedChange={setCinematic} />
+        </Label>
+        <Label
+          htmlFor="miles"
+          className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent active:bg-secondary"
+        >
+          <span className="flex-1">
+            <span className="block font-normal">Miles</span>
+            <span className="block text-xs font-normal text-ink-3">Distances and speeds in miles, not kilometres.</span>
+          </span>
+          <Switch id="miles" checked={units === 'mi'} onCheckedChange={(on) => setUnits(on ? 'mi' : 'km')} />
         </Label>
       </div>
     </div>

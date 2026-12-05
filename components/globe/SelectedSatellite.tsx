@@ -276,6 +276,47 @@ export function SelectedInSpace() {
   );
 }
 
+/** Ground points per minute of a drawn pass: a 10-minute pass gets 61, plenty for a smooth curve. */
+const PASS_SAMPLES_PER_MIN = 6;
+
+/** The sub-satellite points over [from, to], as a list for a line, Earth-fixed. */
+function groundPoints(tracked: Tracked, from: number, to: number): Vec3[] {
+  const n = Math.max(2, Math.ceil(((to - from) / MINUTE_MS) * PASS_SAMPLES_PER_MIN));
+  const points: Vec3[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = from + ((to - from) * i) / n;
+    const s = stateAt(tracked.satrec, t);
+    if (!s) continue;
+    const geo = eciToGeodetic({ x: s.r[0], y: s.r[1], z: s.r[2] }, gmstAt(t));
+    points.push(geoToScene(geo.latitude * RAD, geo.longitude * RAD, GROUND_LINE_KM, [0, 0, 0]));
+  }
+  return points;
+}
+
+/**
+ * The stretch of ground the satellite crosses during the pass opened on its
+ * page, from rise to set: the naked-eye part bright, the rest faint. Shows
+ * where it flies relative to the observer's marker.
+ */
+function PassPath({ tracked }: { tracked: Tracked }) {
+  const pass = useApp((s) => (s.shownPass?.index === tracked.sat.index ? s.shownPass : null));
+  const whole = useMemo(() => (pass ? groundPoints(tracked, pass.rise, pass.set) : null), [tracked, pass]);
+  const seen = useMemo(
+    () =>
+      pass?.visibleFrom != null && pass.visibleUntil != null && pass.visibleUntil > pass.visibleFrom
+        ? groundPoints(tracked, pass.visibleFrom, pass.visibleUntil)
+        : null,
+    [tracked, pass],
+  );
+  if (!whole || whole.length < 2) return null;
+  return (
+    <>
+      <Line points={whole} color={WADA.cobaltGreen} lineWidth={2.6} transparent opacity={0.75} />
+      {seen && seen.length >= 2 && <Line points={seen} color={WADA.cobaltGreen} lineWidth={4} />}
+    </>
+  );
+}
+
 const footC = new THREE.Vector3();
 const footE1 = new THREE.Vector3();
 const footE2 = new THREE.Vector3();
@@ -341,6 +382,7 @@ export function SelectedOnGround() {
       <lineLoop ref={footprint} geometry={footprintGeometry}>
         <lineBasicMaterial color={WADA.naplesYellow} transparent opacity={0.7} />
       </lineLoop>
+      <PassPath tracked={tracked} />
     </>
   );
 }

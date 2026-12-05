@@ -5,7 +5,7 @@ import { useRealTime } from '@/hooks/use-clock';
 import { useSatcat } from '@/hooks/use-satcat';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
 import { LAUNCH_SITES } from '@/lib/catalog/satcat';
-import { formatInt } from '@/lib/format';
+import { formatDistance, inUnits } from '@/lib/format';
 import { decaying, recentLaunches, type Launch } from '@/lib/lately';
 import { HOUR_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
@@ -17,6 +17,7 @@ const ROW =
 export function Lately() {
   const satellites = useApp((s) => s.satellites);
   const select = useApp((s) => s.select);
+  const units = useApp((s) => s.units);
   const now = useRealTime(HOUR_MS);
   const launches = useMemo(() => recentLaunches(satellites), [satellites]);
   const falling = useMemo(() => decaying(satellites, now), [satellites, now]);
@@ -39,7 +40,8 @@ export function Lately() {
           Coming down
         </h3>
         <p className="mt-1.5 text-xs text-ink-3">
-          Lowest first: below about 250 km the air drags an orbit down within weeks, and the object burns up.
+          Lowest first: below about {formatDistance(250, units)} the air drags an orbit down within weeks, and the object burns
+          up.
         </p>
         {falling.length === 0 ? (
           <p className="mt-3 text-sm text-ink-2">Nothing in the catalog is that low just now.</p>
@@ -57,13 +59,13 @@ export function Lately() {
                     />
                     <span className="min-w-0 flex-1 truncate">{sat.name}</span>
                     <span className="shrink-0 font-mono text-xs tabular-nums" title="Lowest point of the orbit">
-                      {formatInt(Math.round(d.perigeeKm))} km
+                      {formatDistance(d.perigeeKm, units)}
                     </span>
                     <span
                       className="w-24 shrink-0 text-right font-mono text-xs tabular-nums text-wada-cinnamon"
                       title="How fast the orbit is shrinking, from the latest elements"
                     >
-                      {d.dropKmPerDay < 0.1 ? '<0.1' : d.dropKmPerDay.toFixed(1)} km/day
+                      {inUnits(d.dropKmPerDay, units) < 0.1 ? '<0.1' : inUnits(d.dropKmPerDay, units).toFixed(1)} {units}/day
                     </span>
                   </button>
                 </li>

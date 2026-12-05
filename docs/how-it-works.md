@@ -59,6 +59,8 @@ If a category fails to download, the rest still load. The app says which categor
 
 Earth textures (Blue Marble day, Black Marble night, GEBCO relief), the Yale Bright Star Catalogue packed into `public/data/stars.bin` by [scripts/build-stars.py](../scripts/build-stars.py), and the NASA ISS and Hubble models (`public/models`, made by [scripts/build-models.sh](../scripts/build-models.sh)).
 
+The place list for finding a location by name is `public/data/cities.json`, made by [scripts/build-cities.py](../scripts/build-cities.py) from [GeoNames](https://www.geonames.org) (CC BY 4.0): every place of 100,000 people or more and every capital, about 6,400 in all, largest first. It is fetched the first time a name is typed (about 110 KB compressed) and searched in the browser ([lib/places.ts](../lib/places.ts)), accents and case ignored, so what is typed never leaves the device.
+
 ## Positions
 
 Every position comes from **SGP4**, the propagator the public elements are fitted for, via satellite.js ([lib/orbit/propagate.ts](../lib/orbit/propagate.ts), [lib/orbit/omm.ts](../lib/orbit/omm.ts)).
@@ -90,9 +92,10 @@ The **Tonight** list ([lib/tonight.ts](../lib/tonight.ts), [hooks/use-sightings.
 
 - the stations and Hubble, looked for five days ahead, so an empty night can say when the next one comes;
 - CelesTrak's "bright" group;
+- the satellites the reader has starred;
 - one satellite from the middle of each Starlink train ([lib/trains.ts](../lib/trains.ts)). A train is a launch with at least eight Starlinks whose ascending nodes lie within 4° of each other and which span no more than 60° along the orbit.
 
-Results stream back in batches, the stations first. They are kept for 15 minutes, so returning to the tab does not recalculate.
+Results stream back in batches, the stations first. **Add all to calendar** writes every pass still ahead as one `.ics` file with an event each ([lib/ics.ts](../lib/ics.ts)). They are kept for 15 minutes, so returning to the tab does not recalculate.
 
 **Brightness** ([lib/orbit/magnitude.ts](../lib/orbit/magnitude.ts)) is a standard magnitude (at 1,000 km, half lit), corrected for range and phase angle with a diffuse-sphere model. Standard magnitudes are set for the objects people look for: the ISS, Tiangong, Hubble and a few others. The rest get no estimate.
 
@@ -130,7 +133,7 @@ The scene ([components/globe](../components/globe)) is React Three Fiber in `fra
 
 - **Frame pacing.** [lib/frame-pacing.ts](../lib/frame-pacing.ts) watches the gaps between frames. If the device falls behind, it lowers the pixel ratio, and it raises it again once frames keep up.
 - **Satellites** are a single point cloud. Each dot's colour and brightness, including the shadow test, are worked out in the shader, so 17,000 dots cost one draw call. Picking reads the same positions.
-- **The selected satellite** draws its orbit, ground track and footprint as line buffers ([lib/line-buffer.ts](../lib/line-buffer.ts)) refreshed as it moves. The close-up view uses the NASA models for the ISS and Hubble, and stand-in models for the rest.
+- **The selected satellite** draws its orbit, ground track and footprint as line buffers ([lib/line-buffer.ts](../lib/line-buffer.ts)) refreshed as it moves. While a pass is open on its page, the ground it crosses from rise to set is drawn too, the naked-eye part brighter: the pass's times go through the store (`shownPass`) to the globe. The close-up view uses the NASA models for the ISS and Hubble, and stand-in models for the rest.
 - **Effects** (bloom, SMAA, vignette) are optional and off by default on low-power devices ([lib/device.ts](../lib/device.ts)).
 - **Pictures**: a callback copies the WebGL canvas right after a frame is drawn ([components/globe/Capture.tsx](../components/globe/Capture.tsx)). [lib/picture.ts](../lib/picture.ts) adds a caption band and saves it as a PNG. On a touch screen, it goes to the system share sheet where the browser supports sharing files (the Web Share API). If sharing is refused, it is downloaded instead.
 
@@ -146,7 +149,7 @@ The scene ([components/globe](../components/globe)) is React Three Fiber in `fra
 
 ## State, time and the address
 
-- **State** is one Zustand store ([lib/store.ts](../lib/store.ts)). The parts worth keeping are saved to `localStorage`: the observer, layers, alerts and the cloud-forecast choice. They stay in step across tabs ([lib/prefs-storage.ts](../lib/prefs-storage.ts)).
+- **State** is one Zustand store ([lib/store.ts](../lib/store.ts)). The parts worth keeping are saved to `localStorage`: the observer, layers, alerts, the cloud-forecast choice, starred satellites (by NORAD number, which outlives a catalogue refresh) and kilometres or miles. The unit starts as miles where the browser's locale is in the United States, the United Kingdom, Liberia or Myanmar, and kilometres elsewhere. They stay in step across tabs ([lib/prefs-storage.ts](../lib/prefs-storage.ts)).
 - **The clock** ([lib/clock.ts](../lib/clock.ts)) is the simulated time: real time times a rate, paused, or set to a moment. Everything reads it, rather than `Date.now()`.
 - **The address** carries the selection (`?sat=25544`). A shared link may also carry a moment (`t`) and a place (`lat`, `lon`) ([lib/share-link.ts](../lib/share-link.ts)). The moment is applied once and dropped from the address. The place is only offered, never applied by itself.
 - **Time zones**: times are shown in the observer's own time zone, looked up from the coordinates with a bundled time-zone map ([lib/time-zone.ts](../lib/time-zone.ts)).
@@ -189,7 +192,7 @@ User input that reaches the server, such as the coordinates for the cloud foreca
 | [lib/catalog](../lib/catalog)           | CelesTrak fetching and caching, categories, the wire format, SATCAT                                   |
 | [lib/worker](../lib/worker)             | The three workers (propagator, sightings, approaches) and their message types                         |
 | [public](../public)                     | The service worker, icons, textures, models and star data                                             |
-| [scripts](../scripts)                   | Builders for the star catalogue and the 3D models                                                     |
+| [scripts](../scripts)                   | Builders for the star catalogue, place list and 3D models, and the browser smoke test                 |
 
 Tests sit beside the code they test (`*.test.ts`). The astronomy is checked against known values, for example satellite.js look angles, published oppositions and elongations, and shadow entry and exit. [lib/docs.test.ts](../lib/docs.test.ts) checks that every link in the README and these documents points to a file and section that exist, so the documents cannot silently fall out of step with the code's layout.
 
@@ -201,9 +204,15 @@ npm run dev            # http://localhost:3000
 npm run check          # types, lint and tests
 npm run build          # production build
 npm run format         # Prettier
+npm run smoke          # the main paths in headless Chrome, against a running app
 ```
 
 - Node 22.13 or newer.
 - Tests run in Node with Vitest (`npm test`, or `npm run test:watch`).
 - `EPHEMERIS_CACHE_DIR` moves the CelesTrak cache folder.
 - The app works from a cold cache. The first catalogue load fetches every group from CelesTrak, which takes a few seconds.
+- `npm run smoke` ([scripts/smoke.mjs](../scripts/smoke.mjs)) drives the app in headless Chrome through the DevTools protocol, with no extra packages. It finds and stars the ISS, opens a pass, opens and closes the sky view, sets a place by name and switches to miles, and fails on any step that does not work or any uncaught error. Start the app first (`npm run build && npm start`, or `npm run dev`); pass another address as `npm run smoke -- http://localhost:3411`, and set `CHROME_PATH` if Chrome is somewhere unusual. It is not part of CI, because it loads the live catalogue from CelesTrak.
+
+### Deploying
+
+Any host that runs Next.js on Node works; Vercel's free plan is enough for a personal site. Import the repository and keep the detected settings: `engines` in `package.json` selects Node 22. The API routes are cached at the edge (the catalogue for two hours), so they rarely run, and each new visitor downloads about 3 to 5 MB, after which the service worker serves it. A static host such as GitHub Pages will not do: the content security policy only allows data from the app's own origin, and the CelesTrak cache lives on the server.
