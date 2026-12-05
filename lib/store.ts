@@ -42,9 +42,13 @@ interface AppState {
   cinematic: boolean;
   /** Passes to be alerted to, a few minutes ahead. */
   alerts: PassAlert[];
+  /** Ask for the cloud forecast for Tonight's passes. Off until turned on: it sends the (rounded) location out. */
+  cloudForecast: boolean;
 
   searchOpen: boolean;
   locationOpen: boolean;
+  /** The phone held up to the sky: satellites and planets where they are. */
+  skyViewOpen: boolean;
 
   loadCatalog: () => Promise<void>;
   select: (index: number | null) => void;
@@ -65,8 +69,10 @@ interface AppState {
   toggleAlert: (alert: PassAlert) => void;
   /** Clear the alerts with these keys (alertKey). */
   removeAlerts: (keys: string[]) => void;
+  setCloudForecast: (on: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   setLocationOpen: (open: boolean) => void;
+  setSkyViewOpen: (open: boolean) => void;
 }
 
 export const useApp = create<AppState>()(
@@ -92,9 +98,11 @@ export const useApp = create<AppState>()(
       observerZone: null,
       cinematic: defaultCinematic(),
       alerts: [],
+      cloudForecast: false,
 
       searchOpen: false,
       locationOpen: false,
+      skyViewOpen: false,
 
       loadCatalog: async () => {
         set({ status: 'loading', error: null });
@@ -160,8 +168,10 @@ export const useApp = create<AppState>()(
       setCinematic: (cinematic) => set({ cinematic }),
       toggleAlert: (alert) => set((s) => ({ alerts: toggleAlert(s.alerts, alert) })),
       removeAlerts: (keys) => set((s) => ({ alerts: s.alerts.filter((a) => !keys.includes(alertKey(a))) })),
+      setCloudForecast: (cloudForecast) => set({ cloudForecast }),
       setSearchOpen: (searchOpen) => set({ searchOpen }),
       setLocationOpen: (locationOpen) => set({ locationOpen }),
+      setSkyViewOpen: (skyViewOpen) => set({ skyViewOpen }),
     }),
     {
       name: 'ephemeris-prefs',
@@ -175,6 +185,7 @@ export const useApp = create<AppState>()(
         observerZone: s.observerZone,
         cinematic: s.cinematic,
         alerts: s.alerts,
+        cloudForecast: s.cloudForecast,
       }),
     },
   ),

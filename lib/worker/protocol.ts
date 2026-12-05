@@ -1,3 +1,4 @@
+import type { Approach } from '../orbit/approaches';
 import type { Omm } from '../orbit/omm';
 import type { Observer } from '../orbit/propagate';
 import type { Sighting } from '../tonight';
@@ -31,3 +32,16 @@ export interface SightingsResponse {
   sightings: Sighting[];
   done: boolean;
 }
+
+export interface ApproachesRequest {
+  target: Omm;
+  /** Objects whose heights overlap the target's (approachCandidates). */
+  others: { index: number; omm: Omm }[];
+  start: number;
+  durationMs: number;
+}
+
+export type ApproachesResponse =
+  | { type: 'progress'; done: number; total: number }
+  | { type: 'done'; approaches: Approach[] }
+  | { type: 'error'; message: string };

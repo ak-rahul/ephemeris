@@ -1,22 +1,28 @@
 'use client';
 
-import { CalendarPlus, Eye, RefreshCw } from 'lucide-react';
+import { CalendarPlus, Cloud, Eye, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AlertButton } from './AlertButton';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useClockState, useSimClock } from '@/hooks/use-clock';
+import { useClouds } from '@/hooks/use-clouds';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import { sightingsStart, useSightings } from '@/hooks/use-sightings';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
 import { clock } from '@/lib/clock';
+import { cloudCoverAt, cloudWords } from '@/lib/clouds';
 import { compass, formatDuration, formatLocalDay, formatLocalTime } from '@/lib/format';
 import { downloadPassIcs } from '@/lib/ics';
 import { formatMagnitude } from '@/lib/orbit/magnitude';
+import { skyObjects, visibleSkyObjects } from '@/lib/sky';
 import { MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
 import { isLandmark, SIGHTING_WINDOW_MS, staleReason, type Sighting } from '@/lib/tonight';
+import { starlinkTrains, type Train } from '@/lib/trains';
 import { cn } from '@/lib/utils';
 
 type Scope = 'landmarks' | 'all';
@@ -52,16 +58,26 @@ export function Tonight() {
   // Read more often while time runs fast or is scrubbed, so the list is seen to go stale promptly.
   const { live } = useClockState();
   const { now, refresh } = useSimClock(live ? 15_000 : 1_000);
+  const trains = useMemo(() => new Map(starlinkTrains(satellites, start).map((t) => [t.lead, t])), [satellites, start]);
+  const cloudForecast = useApp((s) => s.cloudForecast);
+  const setCloudForecast = useApp((s) => s.setCloudForecast);
+  const clouds = useClouds(observer, cloudForecast);
 
   const shown = useMemo(
     () =>
       sightings.filter((s) => {
         const sat = satellites[s.index];
         if (!sat || seenFrom(s) >= start + SIGHTING_WINDOW_MS) return false;
-        if (isLandmark(sat)) return true;
+        if (isLandmark(sat) || trains.has(s.index)) return true;
         return scope === 'all' && s.pass.peak.elevationDeg >= MIN_PEAK_FAINT_DEG;
       }),
-    [sightings, satellites, scope, start],
+    [sightings, satellites, scope, start, trains],
+  );
+  // The Moon and planets up when the first pass begins: the bright points a reader may take for a satellite.
+  const skyAt = shown.length ? seenFrom(shown[0]) : null;
+  const planets = useMemo(
+    () => (observer && skyAt !== null ? visibleSkyObjects(skyObjects(observer, skyAt)) : []),
+    [observer, skyAt],
   );
   // Landmarks are searched further ahead, so a night without one can say when the next comes.
   const next = useMemo(
@@ -92,7 +108,7 @@ export function Tonight() {
       >
         {(
           [
-            ['landmarks', 'Stations & Hubble'],
+            ['landmarks', 'Highlights'],
             ['all', 'All bright objects'],
           ] as const
         ).map(([value, label]) => (
@@ -105,6 +121,16 @@ export function Tonight() {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+
+      <div className="flex items-start justify-between gap-3">
+        <Label htmlFor="tonight-clouds" className="flex flex-col items-start gap-0.5 font-normal">
+          Cloud forecast
+          <span className="text-xs text-ink-3">
+            {clouds.status === 'error' ? 'Unavailable just now.' : 'From Open-Meteo, for your location to about 10 km.'}
+          </span>
+        </Label>
+        <Switch id="tonight-clouds" checked={cloudForecast} onCheckedChange={setCloudForecast} />
+      </div>
 
       <div className="flex items-center justify-between border-b border-rule-2 pb-1 text-xs text-ink-3">
         <span aria-live="polite">
@@ -133,6 +159,19 @@ export function Tonight() {
 
       {error && <p className="text-sm text-ink-2">Passes could not be calculated: {error}</p>}
 
+      {!stale && skyAt !== null && planets.length > 0 && (
+        <p className="text-xs text-ink-3">
+          Also up at {formatLocalTime(skyAt, false, zone)}:{' '}
+          {planets.map((p, i) => (
+            <span key={p.name}>
+              {i > 0 && ' · '}
+              <span className="text-ink-2">{p.name}</span>
+              {p.lit !== undefined && ` ${Math.round(p.lit * 100)}% lit`} {Math.round(p.elevationDeg)}° {compass(p.azimuthDeg)}
+            </span>
+          ))}
+        </p>
+      )}
+
       {shown.length === 0 ? (
         // An empty list for a window the clock has left says nothing about the night: only the banner shows.
         stale ? null : done ? (
@@ -140,7 +179,7 @@ export function Tonight() {
             <p className="flex items-start gap-2">
               <Eye className="mt-0.5 size-4 shrink-0" />
               {scope === 'landmarks'
-                ? 'No station or Hubble passes in a dark sky in the next day.'
+                ? 'No station, Hubble or Starlink train passes in a dark sky in the next day.'
                 : 'Nothing bright passes in a dark sky in the next day. Near midsummer at high latitudes, the sky never gets dark enough.'}
             </p>
             {scope === 'landmarks' && next && (
@@ -170,6 +209,8 @@ export function Tonight() {
               newDay={i === 0 || formatLocalDay(seenFrom(s), zone) !== formatLocalDay(seenFrom(shown[i - 1]), zone)}
               zone={zone}
               over={seenUntil(s) < now}
+              train={trains.get(s.index)}
+              cloud={clouds.status === 'ready' ? cloudCoverAt(clouds.forecast, seenFrom(s)) : null}
               onSelect={() => select(s.index)}
             />
           ))}
@@ -189,9 +230,15 @@ function SightingRow({
   newDay,
   over,
   zone,
+  train,
+  cloud,
   onSelect,
 }: {
   sighting: Sighting;
+  /** The Starlink train this pass stands for, if any. */
+  train?: Train;
+  /** Forecast cloud cover in the hour of the pass, percent, if asked for. */
+  cloud: number | null;
   newDay: boolean;
   /** The pass has already ended. */
   over: boolean;
@@ -219,7 +266,9 @@ function SightingRow({
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5 text-sm">
               <span className="size-2.5 shrink-0 translate-y-px" style={{ background: category?.color }} aria-hidden />
-              <span className={cn('truncate', isLandmark(sat) && 'font-medium')}>{sat.name}</span>
+              <span className={cn('truncate', (isLandmark(sat) || train) && 'font-medium')}>
+                {train ? 'Starlink train' : sat.name}
+              </span>
             </span>
             <span className="shrink-0 font-mono text-sm tabular-nums">{formatLocalTime(from, false, zone)}</span>
           </div>
@@ -231,9 +280,27 @@ function SightingRow({
             <span>
               {compass(pass.rise.azimuthDeg)} to {compass(pass.set.azimuthDeg)}
             </span>
+            {train && (
+              <span title={`Launch ${train.launch}: its satellites still fly in a line, before spreading to their places`}>
+                {train.members.length} in a line
+              </span>
+            )}
             {magnitude !== undefined && (
               <span title="Estimated brightest magnitude: lower is brighter; Venus is about −4">
                 mag <span className="font-mono text-foreground">{formatMagnitude(magnitude)}</span>
+              </span>
+            )}
+            {cloud !== null && !over && (
+              <span
+                className={cn(
+                  'flex items-center gap-1',
+                  cloudWords(cloud).level === 'cloudy' && 'text-wada-cinnamon',
+                  cloudWords(cloud).level === 'clear' && 'text-ink-2',
+                )}
+                title="Forecast cloud cover for that hour"
+              >
+                <Cloud className="size-3" aria-hidden />
+                {cloudWords(cloud).label}
               </span>
             )}
             {over ? (

@@ -30,3 +30,15 @@ export function rulerTicks(start: number, end: number): Tick[] {
   }
   return out;
 }
+
+/**
+ * Where the shown time stands from now, in words for the scrubber: hours on
+ * the ruler, days past it (fast-forward and shared links can go further than
+ * the ruler reaches).
+ */
+export function offsetText(hours: number): string {
+  if (Math.abs(hours) < 1 / 120) return 'now';
+  const sign = hours > 0 ? '+' : '−';
+  const h = Math.abs(hours);
+  return h < 48 ? `${sign}${h.toFixed(1)} hours` : `${sign}${(h / 24).toFixed(1)} days`;
+}

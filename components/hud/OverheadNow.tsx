@@ -10,11 +10,12 @@ import { satellitesOverhead, type Overhead } from '@/lib/overhead';
 import { useApp } from '@/lib/store';
 import { getSwarm } from '@/lib/swarm';
 import { cn } from '@/lib/utils';
+import { Lately } from './Lately';
 import { Tonight } from './Tonight';
 
 const LIST_LIMIT = 100;
 
-type PageTab = 'overhead' | 'tonight';
+type PageTab = 'overhead' | 'tonight' | 'lately';
 /** The tab last open, kept while a satellite's page is shown in its place. */
 let lastTab: PageTab = 'overhead';
 
@@ -63,6 +64,9 @@ export function OverheadNow() {
           Set your location
         </Button>
         <Catalogue />
+        <div className="mt-8">
+          <Lately />
+        </div>
       </section>
     );
   }
@@ -72,7 +76,7 @@ export function OverheadNow() {
       <Tabs value={tab} onValueChange={(v) => setTab((lastTab = v as PageTab))} className="gap-0">
         <TabsList
           variant="line"
-          className="w-full justify-start gap-6 border-b border-rule px-0 pb-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
+          className="w-full flex-wrap justify-start gap-x-6 gap-y-1 border-b border-rule px-0 pb-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
         >
           <TabsTrigger
             value="overhead"
@@ -85,6 +89,12 @@ export function OverheadNow() {
             className="flex-none px-0 font-display text-display-s font-normal tracking-(--tracking-display)"
           >
             Tonight
+          </TabsTrigger>
+          <TabsTrigger
+            value="lately"
+            className="flex-none px-0 font-display text-display-s font-normal tracking-(--tracking-display)"
+          >
+            Lately
           </TabsTrigger>
         </TabsList>
         <TabsContent value="overhead">
@@ -163,6 +173,9 @@ export function OverheadNow() {
         </TabsContent>
         <TabsContent value="tonight" className="mt-3">
           <Tonight />
+        </TabsContent>
+        <TabsContent value="lately" className="mt-4">
+          <Lately />
         </TabsContent>
       </Tabs>
     </section>

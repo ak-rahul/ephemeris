@@ -6,12 +6,20 @@ import { Kbd } from '@/components/ui/kbd';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useMemo } from 'react';
 import { useRealTime } from '@/hooks/use-clock';
+import { useInstallPrompt } from '@/hooks/use-install-prompt';
+import { pendingAlerts } from '@/lib/alerts';
+import { clock } from '@/lib/clock';
+import { pictureName } from '@/lib/capture';
+import { savePicture } from '@/lib/picture';
+import { toast } from 'sonner';
 import { countShown } from '@/lib/filters';
 import { formatInt, formatLat, formatLon, formatRelative } from '@/lib/format';
 import { useApp } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { AlertsList } from './AlertsList';
 import { LayersPanel } from './LayersPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { askForOrientation } from './SkyView';
 
 /** A tool named in words, set like a line of type rather than a button. */
 const TOOL =
@@ -35,6 +43,22 @@ export function Masthead() {
   const setSearchOpen = useApp((s) => s.setSearchOpen);
   const setLocationOpen = useApp((s) => s.setLocationOpen);
   const now = useRealTime();
+  const alerts = useApp((s) => s.alerts);
+  const alertCount = pendingAlerts(alerts, now).length;
+  const install = useInstallPrompt();
+  const setSkyViewOpen = useApp((s) => s.setSkyViewOpen);
+  const openSkyView = async () => {
+    // Asked in the tap itself: iOS allows the question only there.
+    await askForOrientation();
+    setSkyViewOpen(true);
+  };
+  const picture = async () => {
+    const { selected, satellites } = useApp.getState();
+    const name = selected === null ? null : (satellites[selected]?.name ?? null);
+    const moment = clock.now();
+    if (await savePicture(moment, name)) toast.success('Picture saved', { description: pictureName(moment) });
+    else toast.error('Could not take a picture of the globe');
+  };
 
   return (
     <header className="pointer-events-auto w-fit max-w-full">
@@ -99,6 +123,34 @@ export function Masthead() {
         {filtered && (
           <Button variant="ghost" className={cn(TOOL, 'text-wada-cinnamon')} onClick={showAll}>
             Show all
+          </Button>
+        )}
+        {alertCount > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" className={TOOL} aria-label={`Alerts, ${alertCount} set`}>
+                Alerts <span className="font-mono text-xs tabular-nums text-wada-cinnamon">{alertCount}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" collisionPadding={12} className="w-80">
+              <AlertsList />
+            </PopoverContent>
+          </Popover>
+        )}
+        <Button
+          variant="ghost"
+          className={TOOL}
+          onClick={() => void openSkyView()}
+          title="The sky as seen from here: hold your phone up to it"
+        >
+          Sky view
+        </Button>
+        <Button variant="ghost" className={TOOL} onClick={() => void picture()} title="Save the globe as a picture">
+          Picture
+        </Button>
+        {install && (
+          <Button variant="ghost" className={TOOL} onClick={() => void install()} title="Install Ephemeris as an app">
+            Install
           </Button>
         )}
         <Popover>

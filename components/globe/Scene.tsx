@@ -7,6 +7,7 @@ import { lazy, Suspense, useState } from 'react';
 import { toast } from 'sonner';
 import type { Swarm } from '@/lib/swarm';
 import { CameraRig } from './CameraRig';
+import { Capture } from './Capture';
 import { Earth, EarthPlaceholder } from './Earth';
 import { HoverMarker } from './HoverMarker';
 import { ObserverMarker } from './ObserverMarker';
@@ -93,6 +94,7 @@ function Globe({ swarm }: { swarm: Swarm | null }) {
       )}
       <SelectedInSpace />
       <CameraRig />
+      <Capture />
       {cinematic && (
         <FallbackBoundary what="Cinematic effects" fallback={null}>
           <Suspense fallback={null}>

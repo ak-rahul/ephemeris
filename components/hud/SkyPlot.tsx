@@ -3,6 +3,8 @@
 import { DEG } from '@/lib/orbit/constants';
 import type { TrackPoint } from '@/lib/orbit/passes';
 import { compass, formatLocalTime } from '@/lib/format';
+import { skyObjects, visibleSkyObjects } from '@/lib/sky';
+import { useApp } from '@/lib/store';
 
 const SIZE = 168;
 const R = 66;
@@ -49,8 +51,11 @@ export function SkyPlot({
   /** Time zone for the times in the title; undefined for the browser's own. */
   zone?: string;
 }) {
+  const observer = useApp((s) => s.observer);
   if (track.length < 2) return null;
   const first = track[0];
+  // The Moon and planets at the peak: bright points near the path that are not the satellite.
+  const others = observer && peak ? visibleSkyObjects(skyObjects(observer, peak.time), 0) : [];
   const last = track.at(-1)!;
   const [sx, sy] = xy(first.azimuthDeg, first.elevationDeg);
   const peakXY = peak ? xy(peak.azimuthDeg, peak.elevationDeg) : null;
@@ -126,6 +131,17 @@ export function SkyPlot({
             />
           );
         })}
+        {others.map((o) => {
+          const [x, y] = xy(o.azimuthDeg, o.elevationDeg);
+          return (
+            <g key={o.name}>
+              <circle cx={x} cy={y} r={o.kind === 'moon' ? 3.5 : 2} className="fill-wada-naples stroke-none" />
+              <text x={x + 4.5} y={y + 3} className="fill-ink-3 text-[8px] italic">
+                {o.name}
+              </text>
+            </g>
+          );
+        })}
         <circle cx={sx} cy={sy} r={3} className="fill-foreground" />
         {peakXY && <circle cx={peakXY[0]} cy={peakXY[1]} r={2.5} className="fill-none stroke-foreground" />}
         <ArrowHead from={track.at(-2)!} to={last} />
@@ -135,6 +151,18 @@ export function SkyPlot({
         {kinds.has('visible') && <Legend kind="visible" label="Visible" />}
         {kinds.has('sunlit') && <Legend kind="sunlit" label="Sunlit, sky too bright" />}
         {kinds.has('shadow') && <Legend kind="shadow" label="In Earth's shadow" />}
+        {others.length > 0 && (
+          <span className="flex items-center gap-1">
+            <svg width="8" height="8" aria-hidden>
+              <circle cx="4" cy="4" r="2.5" className="fill-wada-naples" />
+            </svg>
+            {others.some((o) => o.kind === 'moon')
+              ? others.some((o) => o.kind === 'planet')
+                ? 'Moon and planets at the peak'
+                : 'The Moon at the peak'
+              : 'Planets at the peak'}
+          </span>
+        )}
       </figcaption>
     </figure>
   );

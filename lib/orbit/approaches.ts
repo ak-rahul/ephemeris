@@ -1,0 +1,118 @@
+import { propagate, type SatRec } from 'satellite.js';
+import { orbitalElements } from './elements';
+import type { Omm } from './omm';
+
+/** The closest another object comes to the one searched for, in the window searched. */
+export interface Approach {
+  /** Catalog index of the other object. */
+  index: number;
+  time: number;
+  distanceKm: number;
+}
+
+/** Report approaches closer than this. */
+export const APPROACH_KM = 25;
+/** Sampling step. Two objects at 15 km/s apart cover 450 km in it, so the coarse search allows for that. */
+const STEP_MS = 30_000;
+/** A sampled minimum below this is looked at closely: the true one may be far smaller between samples. */
+const COARSE_KM = 300;
+
+/**
+ * Objects whose range of heights overlaps the target's, within the
+ * reporting distance: nothing else can come close. The cheap test that
+ * keeps the search to hundreds or a few thousand objects, not the catalog.
+ */
+export function approachCandidates<T extends { index: number; omm: Omm }>(target: T, all: readonly T[]): T[] {
+  const t = orbitalElements(target.omm);
+  return all.filter((s) => {
+    if (s.index === target.index) return false;
+    const e = orbitalElements(s.omm);
+    return e.perigeeKm - APPROACH_KM <= t.apogeeKm && e.apogeeKm + APPROACH_KM >= t.perigeeKm;
+  });
+}
+
+function position(satrec: SatRec, ms: number, out: Float64Array, k: number): boolean {
+  const pv = propagate(satrec, new Date(ms));
+  const p = pv && pv.position;
+  if (!p || !Number.isFinite(p.x)) return false;
+  out[k] = p.x;
+  out[k + 1] = p.y;
+  out[k + 2] = p.z;
+  return true;
+}
+
+const scratch = new Float64Array(6);
+function distanceAt(a: SatRec, b: SatRec, ms: number): number {
+  if (!position(a, ms, scratch, 0) || !position(b, ms, scratch, 3)) return Infinity;
+  return Math.hypot(scratch[0] - scratch[3], scratch[1] - scratch[4], scratch[2] - scratch[5]);
+}
+
+/** The least distance between two objects in [lo, hi], by golden-section search; the distance has one minimum there. */
+function refine(a: SatRec, b: SatRec, lo: number, hi: number): { time: number; distanceKm: number } {
+  const g = (Math.sqrt(5) - 1) / 2;
+  let x1 = hi - g * (hi - lo);
+  let x2 = lo + g * (hi - lo);
+  let f1 = distanceAt(a, b, x1);
+  let f2 = distanceAt(a, b, x2);
+  while (hi - lo > 50) {
+    if (f1 < f2) {
+      hi = x2;
+      x2 = x1;
+      f2 = f1;
+      x1 = hi - g * (hi - lo);
+      f1 = distanceAt(a, b, x1);
+    } else {
+      lo = x1;
+      x1 = x2;
+      f1 = f2;
+      x2 = lo + g * (hi - lo);
+      f2 = distanceAt(a, b, x2);
+    }
+  }
+  return f1 < f2 ? { time: x1, distanceKm: f1 } : { time: x2, distanceKm: f2 };
+}
+
+/**
+ * The closest approach of each other object to the target within
+ * `durationMs` of `start`, for those coming within APPROACH_KM, closest
+ * first. The target is sampled once; each other object is sampled every
+ * 30 s, and every sampled minimum under 300 km is refined to the true one.
+ */
+export function closeApproaches(
+  target: SatRec,
+  others: readonly { index: number; satrec: SatRec }[],
+  start: number,
+  durationMs: number,
+  onProgress?: (done: number) => void,
+): Approach[] {
+  const steps = Math.floor(durationMs / STEP_MS) + 1;
+  const mine = new Float64Array(steps * 3);
+  const ok = new Uint8Array(steps);
+  for (let i = 0; i < steps; i++) ok[i] = position(target, start + i * STEP_MS, mine, i * 3) ? 1 : 0;
+
+  const theirs = new Float64Array(3);
+  const d = new Float64Array(steps);
+  const found: Approach[] = [];
+  others.forEach((other, n) => {
+    for (let i = 0; i < steps; i++) {
+      if (!ok[i] || !position(other.satrec, start + i * STEP_MS, theirs, 0)) {
+        d[i] = Infinity;
+        continue;
+      }
+      const k = i * 3;
+      d[i] = Math.hypot(mine[k] - theirs[0], mine[k + 1] - theirs[1], mine[k + 2] - theirs[2]);
+    }
+    let best: Approach | null = null;
+    for (let i = 0; i < steps; i++) {
+      if (d[i] > COARSE_KM) continue;
+      if ((i > 0 && d[i - 1] < d[i]) || (i < steps - 1 && d[i + 1] < d[i])) continue;
+      const lo = start + Math.max(0, i - 1) * STEP_MS;
+      const hi = start + Math.min(steps - 1, i + 1) * STEP_MS;
+      const r = refine(target, other.satrec, lo, hi);
+      if (r.distanceKm < APPROACH_KM && (!best || r.distanceKm < best.distanceKm)) best = { index: other.index, ...r };
+    }
+    if (best) found.push(best);
+    if (onProgress && n % 50 === 49) onProgress(n + 1);
+  });
+  return found.sort((a, b) => a.distanceKm - b.distanceKm);
+}

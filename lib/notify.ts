@@ -10,6 +10,7 @@ import { useApp } from './store';
  */
 export async function announcePass(alert: PassAlert, now: number, zone?: string): Promise<void> {
   const { title, body } = alertMessage(alert, now, zone);
+  flagTab(title);
   toast(title, {
     description: body,
     duration: 60_000,
@@ -25,7 +26,15 @@ export async function announcePass(alert: PassAlert, now: number, zone?: string)
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration) await registration.showNotification(title, options);
-    else new Notification(title, options);
+    else {
+      // Without a service worker there is no click handler there: bring this page forward here.
+      const notification = new Notification(title, options);
+      notification.onclick = () => {
+        window.focus();
+        useApp.getState().selectByNorad(alert.noradId);
+        notification.close();
+      };
+    }
   } catch {
     // The page toast has already said it.
   }
@@ -40,4 +49,22 @@ export async function askForNotifications(): Promise<NotificationPermission | 'u
   } catch {
     return 'denied';
   }
+}
+
+/**
+ * In a tab out of sight, put the alert in its title, where it shows among the
+ * other tabs, until the reader comes back to it. The page's own title returns
+ * then, unless something else (a new selection) has replaced it meanwhile.
+ */
+function flagTab(title: string) {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  const original = document.title;
+  const flagged = `🔔 ${title}`;
+  document.title = flagged;
+  const restore = () => {
+    if (document.hidden) return;
+    if (document.title === flagged) document.title = original;
+    document.removeEventListener('visibilitychange', restore);
+  };
+  document.addEventListener('visibilitychange', restore);
 }

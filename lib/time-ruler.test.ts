@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rulerTicks } from './time-ruler';
+import { offsetText, rulerTicks } from './time-ruler';
 
 const HOUR = 3_600_000;
 
@@ -38,5 +38,20 @@ describe('rulerTicks', () => {
     expect(rulerTicks(end, start)).toEqual([]);
     expect(rulerTicks(start, start)).toEqual([]);
     expect(rulerTicks(Number.NaN, end)).toEqual([]);
+  });
+});
+
+describe('offsetText', () => {
+  it('reads now within half a minute', () => {
+    expect(offsetText(0)).toBe('now');
+    expect(offsetText(0.005)).toBe('now');
+  });
+  it('gives hours on the ruler', () => {
+    expect(offsetText(3.25)).toBe('+3.3 hours');
+    expect(offsetText(-47.5)).toBe('−47.5 hours');
+  });
+  it('gives days past it', () => {
+    expect(offsetText(48)).toBe('+2.0 days');
+    expect(offsetText(-24 * 9.5)).toBe('−9.5 days');
   });
 });

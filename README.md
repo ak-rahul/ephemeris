@@ -22,15 +22,17 @@ _Plate I. The station at four hundred kilometres, over Patagonia._
 
 <div align="center">
 
-|                       |                                                                 |
-| --------------------: | :-------------------------------------------------------------- |
-|    _what is overhead_ | every satellite above your horizon, highest first               |
-| _what to see tonight_ | the stations, Hubble and the brightest, sunlit in a dark sky    |
-|      _when it passes_ | rise, peak and set, a sky chart, a calendar reminder            |
-|     _where it is now_ | altitude, speed, orbit, ground track, footprint                 |
-|          _ride along_ | fly down and follow any craft through day and shadow            |
-|           _turn time_ | forty-eight hours either way, up to an hour a second            |
-|          _keep watch_ | a bell before each pass, a link to any moment, no signal needed |
+|                       |                                                                                   |
+| --------------------: | :-------------------------------------------------------------------------------- |
+|    _what is overhead_ | every satellite above your horizon, highest first                                 |
+| _what to see tonight_ | the stations, Hubble and the brightest, sunlit in a dark sky                      |
+|      _when it passes_ | rise, peak and set, a sky chart, a calendar reminder                              |
+|     _where it is now_ | altitude, speed, orbit, ground track, footprint                                   |
+|          _ride along_ | fly down and follow any craft through day and shadow                              |
+|           _turn time_ | forty-eight hours either way, up to an hour a second                              |
+|          _keep watch_ | a bell before each pass, a link to any moment, no signal needed                   |
+|        _read the sky_ | the Moon and planets beside each pass, the clouds forecast, a sky view to hold up |
+|              _lately_ | new launches, what is coming down, near misses in the next day                    |
 
 </div>
 

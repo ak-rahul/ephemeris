@@ -18,6 +18,7 @@ import type { OrbitClass } from '@/lib/orbit/elements';
 import { lookAnglesAt, telemetryAt } from '@/lib/orbit/propagate';
 import { ommEpochMs, ommToTle } from '@/lib/orbit/omm';
 import { useApp, useSelectedSatellite } from '@/lib/store';
+import { CloseApproaches } from './CloseApproaches';
 import { PassList } from './PassList';
 import { ShareButton } from './ShareButton';
 import { Figure, Stat, StatGrid } from './Stat';
@@ -195,20 +196,23 @@ function LiveTab({ tracked }: { tracked: Tracked }) {
 function OrbitTab({ tracked }: { tracked: Tracked }) {
   const e = tracked.elements;
   return (
-    <StatGrid>
-      <Stat label="Period" value={formatDuration(e.periodMin * 60)} hint={`${e.meanMotionRevPerDay.toFixed(2)} orbits/day`} />
-      <Stat
-        label="Inclination"
-        value={`${e.inclinationDeg.toFixed(2)}°`}
-        hint={e.inclinationDeg > 90 ? 'retrograde' : 'prograde'}
-      />
-      <Stat label="Apogee" value={formatKm(e.apogeeKm)} />
-      <Stat label="Perigee" value={formatKm(e.perigeeKm)} />
-      <Stat label="Eccentricity" value={e.eccentricity.toFixed(5)} />
-      <Stat label="Semi-major axis" value={formatKm(e.semiMajorAxisKm)} />
-      <Stat label="RAAN" value={`${e.raanDeg.toFixed(2)}°`} hint="right ascension of node" />
-      <Stat label="Arg. of perigee" value={`${e.argPerigeeDeg.toFixed(2)}°`} />
-    </StatGrid>
+    <>
+      <StatGrid>
+        <Stat label="Period" value={formatDuration(e.periodMin * 60)} hint={`${e.meanMotionRevPerDay.toFixed(2)} orbits/day`} />
+        <Stat
+          label="Inclination"
+          value={`${e.inclinationDeg.toFixed(2)}°`}
+          hint={e.inclinationDeg > 90 ? 'retrograde' : 'prograde'}
+        />
+        <Stat label="Apogee" value={formatKm(e.apogeeKm)} />
+        <Stat label="Perigee" value={formatKm(e.perigeeKm)} />
+        <Stat label="Eccentricity" value={e.eccentricity.toFixed(5)} />
+        <Stat label="Semi-major axis" value={formatKm(e.semiMajorAxisKm)} />
+        <Stat label="RAAN" value={`${e.raanDeg.toFixed(2)}°`} hint="right ascension of node" />
+        <Stat label="Arg. of perigee" value={`${e.argPerigeeDeg.toFixed(2)}°`} />
+      </StatGrid>
+      <CloseApproaches key={tracked.sat.index} sat={tracked.sat} />
+    </>
   );
 }
 

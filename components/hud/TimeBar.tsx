@@ -11,7 +11,7 @@ import { clock } from '@/lib/clock';
 import { formatLocalTime, formatLongDay, formatUtc, splitLocalTime } from '@/lib/format';
 import { HOUR_MS, MINUTE_MS } from '@/lib/orbit/constants';
 import { nextRate, RATES, rateLabel } from '@/lib/rates';
-import { rulerTicks } from '@/lib/time-ruler';
+import { offsetText, rulerTicks } from '@/lib/time-ruler';
 import { zoneAbbreviation } from '@/lib/time-zone';
 import { cn } from '@/lib/utils';
 
@@ -30,7 +30,8 @@ function dayLabel(ms: number) {
 export function TimeBar() {
   const { now, real } = useSimClock(200);
   const { rate, paused, live } = useClockState();
-  const offsetH = Math.max(-SCRUB_HOURS, Math.min(SCRUB_HOURS, (now - real) / HOUR_MS));
+  const rawH = (now - real) / HOUR_MS;
+  const offsetH = Math.max(-SCRUB_HOURS, Math.min(SCRUB_HOURS, rawH));
   const { figures, period } = splitLocalTime(now);
   // The big clock keeps this device's time; pass times keep the location's. When the two differ, show both.
   const { zone } = usePassZone();
@@ -126,7 +127,7 @@ export function TimeBar() {
         </div>
       </div>
 
-      <Ruler real={real} offsetH={offsetH} />
+      <Ruler real={real} offsetH={offsetH} rawH={rawH} />
     </div>
   );
 }
@@ -136,7 +137,8 @@ export function TimeBar() {
  * six, and the local midnights named. Radix's slider underneath keeps the
  * arrow keys, Page Up and Down, Home and End.
  */
-function Ruler({ real, offsetH }: { real: number; offsetH: number }) {
+function Ruler({ real, offsetH, rawH }: { real: number; offsetH: number; rawH: number }) {
+  const beyond = Math.abs(rawH) > SCRUB_HOURS;
   // Recomputed once a minute: within a minute the ticks drift by a fifth of a pixel.
   const minute = Math.floor(real / MINUTE_MS) * MINUTE_MS;
   const ticks = useMemo(() => rulerTicks(minute - SCRUB_HOURS * HOUR_MS, minute + SCRUB_HOURS * HOUR_MS), [minute]);
@@ -170,6 +172,12 @@ function Ruler({ real, offsetH }: { real: number; offsetH: number }) {
       <span className="absolute left-1/2 top-9 -translate-x-1/2 text-xs text-ink-3" aria-hidden>
         now
       </span>
+      {/* Past the ruler's end (fast-forward, or a shared link), the thumb rests there: say how far it really is. */}
+      {beyond && (
+        <span className={cn('absolute top-9 text-xs text-wada-cinnamon', rawH > 0 ? 'right-0' : 'left-0')} aria-hidden>
+          {offsetText(rawH)}
+        </span>
+      )}
 
       <SliderPrimitive.Root
         min={-SCRUB_HOURS}
@@ -182,7 +190,7 @@ function Ruler({ real, offsetH }: { real: number; offsetH: number }) {
       >
         <SliderPrimitive.Track className="relative h-full grow" />
         <SliderPrimitive.Thumb
-          aria-valuetext={offsetH === 0 ? 'now' : `${offsetH > 0 ? '+' : '−'}${Math.abs(offsetH).toFixed(1)} hours`}
+          aria-valuetext={offsetText(rawH)}
           className="group block h-8 w-4 cursor-ew-resize rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >
           <span className="mx-auto block h-full w-0.5 bg-wada-cinnamon transition-transform group-hover:scale-x-150" />

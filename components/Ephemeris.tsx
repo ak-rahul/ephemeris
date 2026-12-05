@@ -17,6 +17,7 @@ import { OverheadNow } from './hud/OverheadNow';
 import { Plate } from './hud/Plate';
 import { SatellitePanel } from './hud/SatellitePanel';
 import { SearchCommand } from './hud/SearchCommand';
+import { SkyView } from './hud/SkyView';
 
 // WebGL only exists in the browser.
 const Scene = dynamic(() => import('./globe/Scene'), { ssr: false });
@@ -95,6 +96,7 @@ export function Ephemeris() {
           </aside>
           <SearchCommand />
           <LocationDialog />
+          <SkyView />
         </>
       )}
     </main>
