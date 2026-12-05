@@ -40,7 +40,7 @@ export interface PassOptions {
 }
 
 /** Civil twilight: the sky is dark enough to see satellites below this. */
-const SUN_DARK_DEG = -6;
+export const SUN_DARK_DEG = -6;
 
 function look(satrec: SatRec, observer: Observer, t: number) {
   const s = stateAt(satrec, t);

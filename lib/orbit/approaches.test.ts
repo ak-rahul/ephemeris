@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approachCandidates, APPROACH_KM, closeApproaches, topSpeedKmS } from './approaches';
+import { approachCandidates, APPROACH_KM, closeApproaches, coarseKm, topSpeedKmS } from './approaches';
 import { GOES_16, ISS_2008 } from './fixtures';
 import { ommEpochMs, ommToSatrec } from './omm';
 
@@ -34,6 +34,12 @@ describe('closeApproaches', () => {
     const found = closeApproaches(target, [crossing], start, 3_600_000);
     expect(found).toHaveLength(1);
     expect(found[0].distanceKm).toBeLessThan(APPROACH_KM);
+  });
+
+  it('looks closer at samples from fast pairs', () => {
+    // Two low orbits head on: the floor of 300 km. Near escape speed through a low orbit, head on: more.
+    expect(coarseKm(15.4)).toBe(300);
+    expect(coarseKm(22)).toBeCloseTo(22 * 15 + APPROACH_KM, 6);
   });
 
   it('knows how fast an orbit can go', () => {

@@ -56,8 +56,9 @@ export function Masthead() {
     const { selected, satellites } = useApp.getState();
     const name = selected === null ? null : (satellites[selected]?.name ?? null);
     const moment = clock.now();
-    if (await savePicture(moment, name)) toast.success('Picture saved', { description: pictureName(moment) });
-    else toast.error('Could not take a picture of the globe');
+    const result = await savePicture(moment, name);
+    if (result === 'saved') toast.success('Picture saved', { description: pictureName(moment) });
+    else if (result === 'failed') toast.error('Could not take a picture of the globe');
   };
   const [moreOpen, setMoreOpen] = useState(false);
   // On a phone, Help is read inside the More menu.

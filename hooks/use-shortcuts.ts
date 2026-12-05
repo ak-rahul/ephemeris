@@ -14,6 +14,8 @@ export function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const app = useApp.getState();
+      // The sky view covers everything and handles its own keys: Escape there closes it, not the selection.
+      if (app.skyViewOpen) return;
 
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !isTyping(e.target))) {
         e.preventDefault();

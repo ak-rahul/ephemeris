@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useSimClock } from '@/hooks/use-clock';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import type { Satellite } from '@/lib/catalog/types';
 import { clock } from '@/lib/clock';
 import { formatInt, formatLocalDay, formatLocalTime } from '@/lib/format';
 import { APPROACH_KM, approachCandidates, type Approach } from '@/lib/orbit/approaches';
-import { DAY_MS, MINUTE_MS } from '@/lib/orbit/constants';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '@/lib/orbit/constants';
 import { useApp } from '@/lib/store';
 import type { ApproachesRequest, ApproachesResponse } from '@/lib/worker/protocol';
 
@@ -18,6 +19,8 @@ type State =
   | { status: 'error'; message: string };
 
 const SHOWN = 10;
+/** A search this far from the clock's time no longer answers for it. */
+const MOVED_MS = HOUR_MS;
 
 /**
  * Other objects passing within APPROACH_KM of this one in the next day, from
@@ -28,6 +31,7 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
   const satellites = useApp((s) => s.satellites);
   const select = useApp((s) => s.select);
   const { zone } = usePassZone();
+  const { now } = useSimClock(5_000);
   const [state, setState] = useState<State>({ status: 'idle' });
   const worker = useRef<Worker | null>(null);
 
@@ -105,8 +109,12 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
           <p className="text-xs text-ink-3" aria-live="polite">
             {state.approaches.length === 0
               ? `None of the ${formatInt(state.searched)} objects at similar heights comes that close.`
-              : `${state.approaches.length} of ${formatInt(state.searched)} objects at similar heights, closest first.`}
+              : `${state.approaches.length} of ${formatInt(state.searched)} objects at similar heights, closest first.`}{' '}
+            Searched from {formatLocalDay(state.start, zone)}, {formatLocalTime(state.start, false, zone)}.
           </p>
+          {Math.abs(now - state.start) > MOVED_MS && (
+            <p className="mt-1 text-xs text-wada-cinnamon">The clock has moved since: search again for the time shown.</p>
+          )}
           <ol>
             {state.approaches.slice(0, SHOWN).map((a) => (
               <li key={a.index}>
@@ -127,7 +135,7 @@ export function CloseApproaches({ sat }: { sat: Satellite }) {
             ))}
           </ol>
           <Button size="sm" variant="ghost" className="mt-2 text-xs text-ink-3" onClick={search}>
-            Search again from now
+            Search again from {Math.abs(now - state.start) > MOVED_MS ? formatLocalTime(now, false, zone) : 'now'}
           </Button>
         </div>
       )}

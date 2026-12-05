@@ -42,10 +42,16 @@ export function basisFromOrientation(alpha: number, beta: number, gamma: number,
   return { forward, up, right: cross(forward, up) };
 }
 
-/** The screen's turn from upright, degrees, where the browser says (0 otherwise). */
+/**
+ * The screen's turn from upright, degrees, anticlockwise. From
+ * screen.orientation where the browser has it; older iOS (before 16.4) only
+ * has window.orientation, the same angle from −90 to 180; 0 if neither.
+ */
 export function screenAngle(): number {
   const angle = globalThis.screen?.orientation?.angle;
-  return typeof angle === 'number' ? angle : 0;
+  if (typeof angle === 'number') return angle;
+  const legacy = (globalThis as { orientation?: unknown }).orientation;
+  return typeof legacy === 'number' ? (legacy + 360) % 360 : 0;
 }
 
 /** The view looking toward a bearing and elevation, level (no roll): for dragging on a screen without sensors. */

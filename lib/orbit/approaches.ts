@@ -12,9 +12,13 @@ export interface Approach {
 
 /** Report approaches closer than this. */
 export const APPROACH_KM = 25;
-/** Sampling step. Two objects at 15 km/s apart cover 450 km in it, so the coarse search allows for that. */
+/** Sampling step. */
 const STEP_MS = 30_000;
-/** A sampled minimum below this is looked at closely: the true one may be far smaller between samples. */
+/**
+ * A sampled minimum below this is looked at closely: the true one may be far
+ * smaller between samples. Raised for pairs fast enough to cover more than
+ * this in half a step (see coarseKm).
+ */
 const COARSE_KM = 300;
 /** Earth's gravitational parameter, km³/s², and radius, km, as SGP4 uses them (WGS-72). */
 const MU = 398600.8;
@@ -88,11 +92,22 @@ function refine(a: SatRec, b: SatRec, lo: number, hi: number): { time: number; d
 }
 
 /**
+ * How close a sample must come for its minimum to be refined, for a pair that
+ * closes at up to `closingKmS`. The true closest approach lies at most half a
+ * step from the nearest sample, so a pair passing within APPROACH_KM is seen
+ * within closing speed × half a step of that: 257 km for two low orbits head
+ * on, more for an elliptical orbit dipping through theirs.
+ */
+export function coarseKm(closingKmS: number): number {
+  return Math.max(COARSE_KM, (closingKmS * STEP_MS) / 2000 + APPROACH_KM);
+}
+
+/**
  * The closest approach of each other object to the target within
  * `durationMs` of `start`, for those coming within APPROACH_KM, closest
  * first. The target is sampled once; each other object is sampled every
- * 30 s, and every sampled minimum under 300 km is refined to the true one.
- * Samples that cannot be under 300 km, given how far apart the two were at
+ * 30 s, and every sampled minimum under 300 km (more for fast pairs) is
+ * refined to the true one. Samples that cannot be under that, given how far apart the two were at
  * the last one and how fast they can close, are not taken.
  */
 export function closeApproaches(
@@ -114,7 +129,9 @@ export function closeApproaches(
   others.forEach((other, n) => {
     // Far apart, the two cannot come within the coarse distance for a while: those samples are skipped,
     // as each would only be found too far. Most pairs are thousands of kilometres apart most of the time.
-    const closing = (myTop + topSpeedKmS(other.satrec)) * (STEP_MS / 1000);
+    const closingKmS = myTop + topSpeedKmS(other.satrec);
+    const closing = closingKmS * (STEP_MS / 1000);
+    const coarse = coarseKm(closingKmS);
     for (let i = 0; i < steps;) {
       if (!ok[i] || !position(other.satrec, start + i * STEP_MS, theirs, 0)) {
         d[i++] = Infinity;
@@ -123,13 +140,13 @@ export function closeApproaches(
       const k = i * 3;
       const at = Math.hypot(mine[k] - theirs[0], mine[k + 1] - theirs[1], mine[k + 2] - theirs[2]);
       d[i] = at;
-      const skip = Math.max(1, Math.floor((at - COARSE_KM) / closing));
+      const skip = Math.max(1, Math.floor((at - coarse) / closing));
       for (let j = 1; j < skip && i + j < steps; j++) d[i + j] = Infinity;
       i += skip;
     }
     let best: Approach | null = null;
     for (let i = 0; i < steps; i++) {
-      if (d[i] > COARSE_KM) continue;
+      if (d[i] > coarse) continue;
       if ((i > 0 && d[i - 1] < d[i]) || (i < steps - 1 && d[i + 1] < d[i])) continue;
       const lo = start + Math.max(0, i - 1) * STEP_MS;
       const hi = start + Math.min(steps - 1, i + 1) * STEP_MS;

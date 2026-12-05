@@ -106,7 +106,7 @@ Results stream back in batches, the stations first. They are kept for 15 minutes
   3. precess it to the ecliptic of date, then rotate it to the equator;
   4. compute magnitudes from the Astronomical Almanac formulas.
 
-[lib/sky.ts](../lib/sky.ts) turns these into elevation, azimuth and magnitude for an observer. It keeps what is bright enough to be mistaken for a satellite (magnitude 2.5 or brighter), and finds when the sky gets dark (the Sun 12° down). Tests check oppositions and greatest elongations against published dates.
+[lib/sky.ts](../lib/sky.ts) turns these into elevation, azimuth and magnitude for an observer. It keeps what is bright enough to be mistaken for a satellite (magnitude 2.5 or brighter), and finds when the sky gets dark (the Sun 6° down, the same threshold passes use). Tests check oppositions and greatest elongations against published dates.
 
 ## Close approaches, launches and decay
 
@@ -114,8 +114,11 @@ Results stream back in batches, the stations first. They are kept for 15 minutes
 
 1. **Height filter.** Only objects whose perigee–apogee range overlaps the target's, within 25 km, can come close. That leaves about a thousand objects for the ISS, rather than seventeen thousand.
 2. **Sampling.** The target is propagated once, every 30 s over 24 hours. Each candidate is sampled on the same grid.
-3. **Skipping ahead.** Two objects cannot close faster than the sum of their top speeds (vis-viva at perigee). So from a sample thousands of kilometres apart, the samples that could not come within 300 km are skipped. Most pairs are far apart most of the time, which makes the search about five times faster.
-4. **Refining.** Each sampled minimum under 300 km is refined by golden-section search to the true closest approach. Those under 25 km are reported.
+3. **The coarse distance.** The true closest approach lies at most half a step (15 s) from a sample. So a pair that passes within 25 km comes within closing speed × 15 s + 25 km at some sample. That is 300 km for most pairs, and more for the fastest, such as an elliptical orbit crossing a low one head on.
+4. **Skipping ahead.** Two objects cannot close faster than the sum of their top speeds (vis-viva at perigee). So from a sample thousands of kilometres apart, the samples that could not come within the coarse distance are skipped. Most pairs are far apart most of the time, which makes the search about five times faster.
+5. **Refining.** Each sampled minimum under the coarse distance is refined by golden-section search to the true closest approach. Those under 25 km are reported.
+
+The result records the moment it was searched from, so the page can say when the clock has moved on from it.
 
 **Newest launches** ([lib/lately.ts](../lib/lately.ts)) group objects by the launch part of their international designator (`1998-067A` belongs to launch `1998-067`).
 
@@ -129,16 +132,17 @@ The scene ([components/globe](../components/globe)) is React Three Fiber in `fra
 - **Satellites** are a single point cloud. Each dot's colour and brightness, including the shadow test, are worked out in the shader, so 17,000 dots cost one draw call. Picking reads the same positions.
 - **The selected satellite** draws its orbit, ground track and footprint as line buffers ([lib/line-buffer.ts](../lib/line-buffer.ts)) refreshed as it moves. The close-up view uses the NASA models for the ISS and Hubble, and stand-in models for the rest.
 - **Effects** (bloom, SMAA, vignette) are optional and off by default on low-power devices ([lib/device.ts](../lib/device.ts)).
-- **Pictures**: a callback copies the WebGL canvas right after a frame is drawn ([components/globe/Capture.tsx](../components/globe/Capture.tsx)). [lib/picture.ts](../lib/picture.ts) adds a caption band and saves it as a PNG.
+- **Pictures**: a callback copies the WebGL canvas right after a frame is drawn ([components/globe/Capture.tsx](../components/globe/Capture.tsx)). [lib/picture.ts](../lib/picture.ts) adds a caption band and saves it as a PNG. On a touch screen, it goes to the system share sheet where the browser supports sharing files (the Web Share API). If sharing is refused, it is downloaded instead.
 
 ## The sky view
 
 [components/hud/SkyView.tsx](../components/hud/SkyView.tsx) draws the observer's sky on a 2D canvas with a 60° field of view ([lib/sky-view.ts](../lib/sky-view.ts)):
 
 - **The phone's orientation** comes from the W3C DeviceOrientation event. The `deviceorientationabsolute` event is used where the browser has it, and iOS's `webkitCompassHeading` otherwise. iOS asks for permission, and only inside a tap.
-- **The rotation** Rz(α)·Rx(β)·Ry(γ) gives the camera's direction (the device's −z). The screen's own rotation (`screen.orientation.angle`) turns which way is up, so landscape works too.
+- **The rotation** Rz(α)·Rx(β)·Ry(γ) gives the camera's direction (the device's −z). The screen's own rotation (`screen.orientation.angle`, or `window.orientation` on iOS before 16.4) turns which way is up, so landscape works too.
 - **Without a sensor**, a level view is turned by dragging or the arrow keys.
 - **What is drawn**: satellites come from the same overhead calculation as the list. After dark, those in shadow are drawn faint.
+- **For screen readers**, the canvas is hidden. In its place, a list in words gives the view's direction and what is in it (Sun, Moon, planets, then up to 15 satellites, with whether each is sunlit), refreshed every five seconds.
 
 ## State, time and the address
 
@@ -187,7 +191,7 @@ User input that reaches the server, such as the coordinates for the cloud foreca
 | [public](../public)                     | The service worker, icons, textures, models and star data                                             |
 | [scripts](../scripts)                   | Builders for the star catalogue and the 3D models                                                     |
 
-Tests sit beside the code they test (`*.test.ts`). The astronomy is checked against known values, for example satellite.js look angles, published oppositions and elongations, and shadow entry and exit.
+Tests sit beside the code they test (`*.test.ts`). The astronomy is checked against known values, for example satellite.js look angles, published oppositions and elongations, and shadow entry and exit. [lib/docs.test.ts](../lib/docs.test.ts) checks that every link in the README and these documents points to a file and section that exist, so the documents cannot silently fall out of step with the code's layout.
 
 ## Developing
 

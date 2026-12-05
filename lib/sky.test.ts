@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { SUN_DARK_DEG } from './orbit/passes';
 import { planetState } from './orbit/planets';
-import { darkSkyFrom, DARK_SKY_SUN_DEG, elongationDeg, skyObjects, sunElevationDeg, visibleSkyObjects } from './sky';
+import { darkSkyFrom, elongationDeg, skyObjects, sunElevationDeg, visibleSkyObjects } from './sky';
 
 const at = (iso: string) => Date.parse(iso);
 const LONDON = { latDeg: 51.48, lonDeg: 0, altKm: 0 };
@@ -65,12 +66,12 @@ describe('sunElevationDeg', () => {
 
   it('finds when the sky gets dark, and says so where it never does', () => {
     const london = { latDeg: 51.48, lonDeg: 0, altKm: 0 };
-    // Noon in December: sunset near 15:52 GMT, dark from about 17:15.
+    // Noon in December: sunset near 15:52 GMT, civil dusk ends about 16:33.
     const noon = Date.parse('2026-12-05T12:00:00Z');
     const dark = darkSkyFrom(london, noon)!;
-    expect(dark).toBeGreaterThan(Date.parse('2026-12-05T17:00:00Z'));
-    expect(dark).toBeLessThan(Date.parse('2026-12-05T17:30:00Z'));
-    expect(sunElevationDeg(london, dark)).toBeLessThan(DARK_SKY_SUN_DEG);
+    expect(dark).toBeGreaterThan(Date.parse('2026-12-05T16:20:00Z'));
+    expect(dark).toBeLessThan(Date.parse('2026-12-05T16:45:00Z'));
+    expect(sunElevationDeg(london, dark)).toBeLessThanOrEqual(SUN_DARK_DEG);
     // Already dark: now.
     expect(darkSkyFrom(london, Date.parse('2026-12-05T23:00:00Z'))).toBe(Date.parse('2026-12-05T23:00:00Z'));
     // Tromsø in June: never.

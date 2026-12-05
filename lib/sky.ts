@@ -1,6 +1,7 @@
 import { RAD } from './orbit/constants';
 import type { Vec3 } from './orbit/frames';
 import { moonPositionEciKm } from './orbit/moon';
+import { SUN_DARK_DEG } from './orbit/passes';
 import { planetState, PLANETS } from './orbit/planets';
 import { gmstAt, lookAnglesFromEci, type Observer } from './orbit/propagate';
 import { sunPositionEciKm } from './orbit/sun';
@@ -61,18 +62,15 @@ export function visibleSkyObjects(objects: SkyObject[], minElevationDeg = 5): Sk
   return objects.filter((o) => o.elevationDeg >= minElevationDeg && o.magnitude <= 2.5);
 }
 
-/** The Sun this far below the horizon leaves the sky dark enough for the planets and the brighter stars. */
-export const DARK_SKY_SUN_DEG = -12;
-
 /**
- * The first moment from `from`, within a day, when the sky is dark
- * (to five minutes): `from` itself if it already is; null where it does
+ * The first moment from `from`, within a day, when the sky is dark enough to
+ * see satellites by, as passes reckon it (the Sun 6° down; to five minutes): `from` itself if it already is; null where it does
  * not get dark, as near midsummer at high latitudes.
  */
 export function darkSkyFrom(observer: Observer, from: number): number | null {
   const step = 5 * 60_000;
   for (let t = from; t <= from + 24 * 3_600_000; t += step) {
-    if (sunElevationDeg(observer, t) < DARK_SKY_SUN_DEG) return t;
+    if (sunElevationDeg(observer, t) <= SUN_DARK_DEG) return t;
   }
   return null;
 }

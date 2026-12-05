@@ -10,9 +10,9 @@
 
 <br>
 
-<img src="docs/screenshot.png" alt="Ephemeris: the ISS over Patagonia, its orbit ringing the globe with its ground track and footprint, beside a page of its coming passes" width="860">
+<img src="docs/screenshot.png" alt="Ephemeris: the ISS over the Aegean, its orbit ringing the globe with its ground track and footprint, North Africa in full sun below, beside a page of its coming passes" width="860">
 
-_Plate I. The station at four hundred kilometres, over Patagonia._
+_Plate I. The station at four hundred kilometres, over the Aegean._
 
 <br>
 
@@ -22,19 +22,19 @@ _Plate I. The station at four hundred kilometres, over Patagonia._
 
 <div align="center">
 
-|                       |                                                                                   |
-| --------------------: | :-------------------------------------------------------------------------------- |
-|    _what is overhead_ | every satellite above your horizon, highest first                                 |
-| _what to see tonight_ | the stations, Hubble and the brightest, sunlit in a dark sky                      |
-|      _when it passes_ | rise, peak and set, a sky chart, a calendar reminder                              |
-|     _where it is now_ | altitude, speed, orbit, ground track, footprint                                   |
-|          _ride along_ | fly down and follow any craft through day and shadow                              |
-|           _turn time_ | forty-eight hours either way, up to an hour a second                              |
-|          _keep watch_ | a bell before each pass, a link to any moment, no signal needed                   |
-|        _read the sky_ | the Moon and planets beside each pass, the clouds forecast, a sky view to hold up |
-|              _lately_ | new launches, what is coming down, near misses in the next day                    |
+|                                                            |                                                                                   |
+| ---------------------------------------------------------: | :-------------------------------------------------------------------------------- |
+|       [_what is overhead_](docs/guide.md#what-is-overhead) | every satellite above your horizon, highest first                                 |
+| [_what to see tonight_](docs/guide.md#what-to-see-tonight) | the stations, Hubble and the brightest, sunlit in a dark sky                      |
+|                   [_when it passes_](docs/guide.md#passes) | rise, peak and set, a sky chart, a calendar reminder                              |
+|       [_where it is now_](docs/guide.md#a-satellites-page) | altitude, speed, orbit, ground track, footprint                                   |
+|            [_ride along_](docs/guide.md#a-satellites-page) | fly down and follow any craft through day and shadow                              |
+|                  [_turn time_](docs/guide.md#turning-time) | forty-eight hours either way, up to an hour a second                              |
+|         [_keep watch_](docs/guide.md#alerts-and-reminders) | a bell before each pass, a link to any moment, no signal needed                   |
+|                   [_read the sky_](docs/guide.md#sky-view) | the Moon and planets beside each pass, the clouds forecast, a sky view to hold up |
+|   [_lately_](docs/guide.md#lately-launches-and-re-entries) | new launches, what is coming down, near misses in the next day                    |
 
-<sub>[_the guide_](docs/guide.md) &nbsp;·&nbsp; [_how it works_](docs/how-it-works.md)</sub>
+<sub>[_the guide_](docs/guide.md): every feature, how accurate it is, what stays private &nbsp;·&nbsp; [_how it works_](docs/how-it-works.md): the data, the astronomy, the code</sub>
 
 </div>
 
@@ -52,7 +52,7 @@ npm run dev        # localhost:3000
 npm run check      # types · lint · tests
 ```
 
-<div align="center"><sub>Node 22.13+</sub></div>
+<div align="center"><sub>Node 22.13+ &nbsp;·&nbsp; <a href="docs/how-it-works.md#developing">the code's layout and the rest of the setup</a></sub></div>
 
 ---
 

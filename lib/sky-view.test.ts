@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { alphaFromHeading, basisFromLook, basisFromOrientation, lookOf, project, skyVector } from './sky-view';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { alphaFromHeading, basisFromLook, basisFromOrientation, lookOf, project, screenAngle, skyVector } from './sky-view';
 
 const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
 
@@ -52,5 +52,19 @@ describe('sky view', () => {
   it('turns a compass heading into alpha', () => {
     expect(alphaFromHeading(0)).toBe(0);
     expect(alphaFromHeading(90)).toBe(270);
+  });
+
+  describe('screenAngle', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('reads screen.orientation, then the older window.orientation, then assumes upright', () => {
+      vi.stubGlobal('screen', { orientation: { angle: 90 } });
+      expect(screenAngle()).toBe(90);
+      vi.stubGlobal('screen', {});
+      vi.stubGlobal('orientation', -90);
+      expect(screenAngle()).toBe(270);
+      vi.stubGlobal('orientation', undefined);
+      expect(screenAngle()).toBe(0);
+    });
   });
 });

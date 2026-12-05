@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
+import { compass } from '@/lib/format';
 import { clock } from '@/lib/clock';
 import { satellitesOverhead, type Overhead } from '@/lib/overhead';
 import { skyObjects, type SkyObject } from '@/lib/sky';
@@ -21,14 +22,15 @@ import { isLandmark } from '@/lib/tonight';
 import { useApp } from '@/lib/store';
 import { getSwarm } from '@/lib/swarm';
 import { lookAnglesFromEci, gmstAt } from '@/lib/orbit/propagate';
+import { SUN_DARK_DEG } from '@/lib/orbit/passes';
 import { sunPositionEciKm } from '@/lib/orbit/sun';
 
 const FOV_DEG = 60;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** Satellites named in the words for screen readers; the rest are counted. */
+const SAID_LIMIT = 15;
 /** Degrees an arrow key turns the view; with Shift, a finer step. */
 const KEY_STEP_DEG = 10;
-/** The sky is dark enough to see satellites by when the Sun is this far below the horizon (civil dusk). */
-const DARK_SUN_DEG = -6;
 
 /** A look set by hand: any bearing, and from just below the horizon to just short of straight up. */
 function levelLook(azimuthDeg: number, elevationDeg: number) {
@@ -68,6 +70,8 @@ export function SkyView() {
   const basis = useRef<ViewBasis>(basisFromLook(180, 30));
   const look = useRef({ azimuthDeg: 180, elevationDeg: 30 });
   const drawn = useRef<{ x: number; y: number; index: number }[]>([]);
+  // What is in view, in words, for screen readers: the canvas itself says nothing.
+  const [said, setSaid] = useState<{ looking: string; items: string[] }>({ looking: '', items: [] });
 
   // Escape closes; without a sensor, the arrow keys look around as dragging does.
   useEffect(() => {
@@ -135,6 +139,35 @@ export function SkyView() {
     refresh();
     const timer = setInterval(refresh, 1000);
 
+    // Every few seconds, the view in words: where it points, then the Sun, Moon, planets and satellites in it.
+    const describe = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const inView = (az: number, elev: number) => {
+        const p = project(skyVector(az, elev), basis.current, w, h, FOV_DEG);
+        return !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
+      };
+      const where = (az: number, elev: number) => `${Math.round(elev)}° up, ${compass(az)}`;
+      const { satellites } = useApp.getState();
+      const dark = sun.elevationDeg <= SUN_DARK_DEG;
+      const items: string[] = [];
+      if (sun.elevationDeg > -5 && inView(sun.azimuthDeg, sun.elevationDeg))
+        items.push(`The Sun, ${where(sun.azimuthDeg, sun.elevationDeg)}: do not look at it`);
+      for (const o of objects)
+        if (o.elevationDeg > -5 && inView(o.azimuthDeg, o.elevationDeg))
+          items.push(`${o.name}, ${where(o.azimuthDeg, o.elevationDeg)}`);
+      const shown = sats.filter((s) => satellites[s.index] && inView(s.azimuthDeg, s.elevationDeg));
+      for (const s of shown.slice(0, SAID_LIMIT))
+        items.push(
+          `${satellites[s.index].name}, ${where(s.azimuthDeg, s.elevationDeg)}${dark ? (s.sunlit ? ', sunlit' : ', in shadow') : ''}`,
+        );
+      if (shown.length > SAID_LIMIT) items.push(`and ${shown.length - SAID_LIMIT} more satellites`);
+      const centre = lookOf(basis.current);
+      setSaid({ looking: `Looking ${where(centre.azimuthDeg, centre.elevationDeg)}.`, items });
+    };
+    const first = setTimeout(describe, 500);
+    const words = setInterval(describe, 5000);
+
     const css = getComputedStyle(document.documentElement);
     const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
     const ink = color('--color-ink', '#eee');
@@ -188,7 +221,7 @@ export function SkyView() {
       // Satellites: a dot each, named if they are the ones people look for. In a dark sky,
       // those in Earth's shadow cannot be seen and are drawn faint.
       const { satellites, selected } = useApp.getState();
-      const dark = sun.elevationDeg < DARK_SUN_DEG;
+      const dark = sun.elevationDeg <= SUN_DARK_DEG;
       const hits: { x: number; y: number; index: number }[] = [];
       ctx.font = `12px ${sans}`;
       ctx.textAlign = 'left';
@@ -256,6 +289,8 @@ export function SkyView() {
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(timer);
+      clearTimeout(first);
+      clearInterval(words);
     };
   }, [open, observer]);
 
@@ -300,7 +335,19 @@ export function SkyView() {
 
   return (
     <div className="fixed inset-0 z-50 bg-space" role="dialog" aria-modal="true" aria-label="Sky view">
-      <canvas ref={canvas} className="size-full touch-none" onPointerDown={onPointerDown} />
+      <canvas ref={canvas} className="size-full touch-none" onPointerDown={onPointerDown} aria-hidden />
+      <div className="sr-only">
+        <p>{said.looking}</p>
+        {said.items.length > 0 ? (
+          <ul aria-label="In view, highest satellites first">
+            {said.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nothing above the horizon in view.</p>
+        )}
+      </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
         <div>
           <p className="font-display text-2xl italic">Sky view</p>

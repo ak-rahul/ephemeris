@@ -111,7 +111,7 @@ Opening a pass draws a **sky chart**. The chart shows its path across your sky, 
 
 ## Close approaches
 
-On the **Orbit** tab, **Search the next 24 hours** finds every object that comes within 25 km of the selected one in the next day. Only objects whose range of heights overlaps the satellite's can come close, so the search checks those alone: about a thousand for the ISS, several thousand for a Starlink. It runs in the background and shows its progress. Results are listed closest first, with the time and distance, and choosing one selects that object.
+On the **Orbit** tab, **Search the next 24 hours** finds every object that comes within 25 km of the selected one in the next day. Only objects whose range of heights overlaps the satellite's can come close, so the search checks those alone: about a thousand for the ISS, several thousand for a Starlink. It runs in the background and shows its progress. Results are listed closest first, with the time and distance, and choosing one selects that object. The list says when it was searched from. If you have turned time more than an hour away since, it says so, and **Search again** starts from the time shown.
 
 Public orbital elements are good to about a kilometre at best, and worse the older they are. These are near misses as public data sees them, not collision warnings. Satellite operators screen with far finer data.
 
@@ -135,6 +135,7 @@ Everything follows the simulated time: the globe, the lists, the passes and the 
 - After dark, satellites in Earth's shadow are drawn faint, because they cannot be seen.
 - **Tap a satellite** to select it on the globe. **Escape** closes the view.
 - The Sun is marked with a warning. Never look at it.
+- With a screen reader, the view is read as a list: where it points, then what is in it, with each satellite's height, direction and whether it is sunlit.
 
 ## Alerts and reminders
 
@@ -144,7 +145,7 @@ Everything follows the simulated time: the globe, the lists, the passes and the 
 ## Sharing and pictures
 
 - **Share** (the link icon on a satellite's page) makes a link that opens Ephemeris on that satellite. If you have turned time, the link can also keep that moment. You can choose to include your location, which is off by default. Whoever opens a link with a location is offered that place, and passes stay for their own location unless they choose **Use it**.
-- **Picture** saves the globe as it is now as a PNG, with a caption band giving the satellite's name and the local and UTC time.
+- **Picture** saves the globe as it is now as a PNG, with a caption band giving the satellite's name and the local and UTC time. On a phone or tablet it opens the share sheet, to save to Photos or send straight away.
 
 ## Layers
 

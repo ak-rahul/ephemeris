@@ -1,20 +1,26 @@
 import { grabGlobe, pictureName } from './capture';
 import { formatLongDay, formatLocalTime, formatUtc } from './format';
 
+/** What became of a picture: downloaded, handed to the system's share sheet, the sheet closed, or none taken. */
+export type PictureResult = 'saved' | 'shared' | 'cancelled' | 'failed';
+
 /**
  * Save the globe as a picture, captioned as a plate is: the title, the
  * satellite shown if any, and the moment, in local time and UTC. The
  * observer's location is left off: a picture travels further than a link.
+ * On a touch screen it goes to the share sheet where the browser has one
+ * (to Photos, a message, ...), since a downloaded file is hard to find
+ * there; otherwise, or if sharing is refused, it is downloaded.
  */
-export async function savePicture(moment: number, satellite: string | null): Promise<boolean> {
+export async function savePicture(moment: number, satellite: string | null): Promise<PictureResult> {
   const globe = await grabGlobe();
-  if (!globe) return false;
+  if (!globe) return 'failed';
   const band = Math.round(globe.height * 0.11);
   const out = document.createElement('canvas');
   out.width = globe.width;
   out.height = globe.height + band;
   const ctx = out.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return 'failed';
 
   const css = getComputedStyle(document.documentElement);
   const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
@@ -45,12 +51,26 @@ export async function savePicture(moment: number, satellite: string | null): Pro
   ctx.fillText(`${formatUtc(moment)}${satellite ? ' · Ephemeris' : ''}`, out.width - pad, mid + band * 0.16);
 
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
-  if (!blob) return false;
+  if (!blob) return 'failed';
+  const name = pictureName(moment);
+
+  const file = new File([blob], name, { type: 'image/png' });
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: satellite ? `${satellite} · Ephemeris` : 'Ephemeris' });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
+      // Refused (the tap's permission ran out while the picture was made, say): download it instead.
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = pictureName(moment);
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-  return true;
+  return 'saved';
 }
