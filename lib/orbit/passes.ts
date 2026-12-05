@@ -216,3 +216,8 @@ export function passTrack(satrec: SatRec, observer: Observer, pass: Pass, sample
   }
   return out;
 }
+
+/** The first pass that can still be seen by eye at `now`: one under way, or the next to come. */
+export function nextSighting(passes: readonly Pass[], now: number): Pass | undefined {
+  return passes.find((p) => p.visibility === 'visible' && (p.visibleUntil ?? p.set.time) > now);
+}

@@ -64,7 +64,7 @@ export function Masthead() {
   // On a phone, Help is read inside the More menu.
   const [moreHelp, setMoreHelp] = useState(false);
   const extras = [
-    { label: 'Sky view', title: 'The sky as seen from here: hold your phone up to it', run: () => void openSkyView() },
+    { label: 'Sky view', title: 'The sky as seen from here: hold your phone up to it (V)', run: () => void openSkyView() },
     { label: 'Picture', title: 'Save the globe as a picture', run: () => void picture() },
     ...(install ? [{ label: 'Install', title: 'Install Ephemeris as an app', run: () => void install() }] : []),
   ];

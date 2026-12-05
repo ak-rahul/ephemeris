@@ -1,8 +1,8 @@
 /**
  * A smoke test in a real browser: loads the app in headless Chrome and walks
- * through the main paths (find a satellite, star it, open a pass, the sky
- * view and Escape, a place by name, miles), failing on any step that does
- * not do what it should or on any uncaught error in the page.
+ * through the main paths (find a satellite, its next sighting, star it, open
+ * a pass, the sky view and Escape, a place by name, miles), failing on any
+ * step that does not do what it should or on any uncaught error in the page.
  *
  * Needs the app running (npm run build && npm start, or npm run dev) and
  * Chrome or Chromium installed. No packages: it speaks the DevTools protocol
@@ -163,8 +163,19 @@ try {
     return until(`/ISS/.test(document.querySelector('#inspector-name')?.textContent ?? '')`);
   });
 
-  await step('the star keeps the ISS in your favourites', async () => {
+  await step('its page says when it can next be seen from here', () =>
+    until(`/(Visible|Not visible) from you/.test(document.querySelector('#inspector-name')?.parentElement?.textContent ?? '')`),
+  );
+
+  await step('the star keeps the ISS in your favourites, and S takes it off', async () => {
     await click('button[aria-label="Star"]');
+    await sleep(300);
+    if (!(await prefs()).favourites?.includes(25544)) throw new Error('the star did not keep it');
+    await evaluate(`document.activeElement?.blur()`);
+    await key('s', 'KeyS', 83);
+    await sleep(300);
+    if ((await prefs()).favourites?.includes(25544)) throw new Error('S did not unstar it');
+    await key('s', 'KeyS', 83);
     await sleep(300);
     return (await prefs()).favourites?.includes(25544);
   });
@@ -176,8 +187,9 @@ try {
     return until(`/Closest approach/.test(document.body.innerText)`);
   });
 
-  await step('the sky view opens, is read out, and Escape closes it alone', async () => {
-    await click('nav[aria-label=Tools] button', 'Sky view');
+  await step('V opens the sky view, it is read out, and Escape closes it alone', async () => {
+    await evaluate(`document.activeElement?.blur()`);
+    await key('v', 'KeyV', 86);
     if (!(await until(`!!document.querySelector('[aria-label="Sky view"]')`))) throw new Error('did not open');
     if (!(await until(`/Looking/.test(document.querySelector('[aria-label="Sky view"] .sr-only')?.textContent ?? '')`))) {
       throw new Error('no words for screen readers');

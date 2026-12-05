@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, Copy, ExternalLink, ScanEye, Star, TriangleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Copy, ExternalLink, Eye, ScanEye, Star, TriangleAlert, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Toggle } from '@/components/ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useRealTime, useSimTime } from '@/hooks/use-clock';
+import { usePassZone } from '@/hooks/use-observer-zone';
 import { useSatcat } from '@/hooks/use-satcat';
 import { useTracked, type Tracked } from '@/hooks/use-satrec';
 import { CATEGORY_BY_ID } from '@/lib/catalog/groups';
@@ -19,6 +20,8 @@ import {
   formatDuration,
   formatInt,
   formatLat,
+  formatLocalDay,
+  formatLocalTime,
   formatLon,
   formatRelative,
   formatShortDistance,
@@ -26,7 +29,9 @@ import {
   inUnits,
   speedParts,
 } from '@/lib/format';
+import { DAY_MS, HOUR_MS } from '@/lib/orbit/constants';
 import type { OrbitClass } from '@/lib/orbit/elements';
+import { nextSighting, predictPasses } from '@/lib/orbit/passes';
 import { lookAnglesAt, telemetryAt } from '@/lib/orbit/propagate';
 import { ommEpochMs, ommToTle } from '@/lib/orbit/omm';
 import { useApp, useSelectedSatellite } from '@/lib/store';
@@ -73,7 +78,7 @@ export function SatellitePanel() {
                   <Star className={cn(starred && 'fill-current')} />
                 </Toggle>
               </TooltipTrigger>
-              <TooltipContent>{starred ? 'Starred: first in Find, its passes in Tonight' : 'Star it'}</TooltipContent>
+              <TooltipContent>{starred ? 'Starred: first in Find, its passes in Tonight (S)' : 'Star it (S)'}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -104,6 +109,7 @@ export function SatellitePanel() {
           NORAD <span className="font-mono tabular-nums text-ink-2">{sat.noradId}</span>
           {tracked && <>, {ORBIT_NAMES[tracked.elements.orbitClass]}</>}
         </p>
+        {tracked && <NextSighting tracked={tracked} />}
       </header>
 
       {!tracked ? (
@@ -166,6 +172,48 @@ const ORBIT_NAMES: Record<OrbitClass, string> = {
   GEO: 'geostationary orbit',
   HEO: 'highly elliptical orbit',
 };
+
+/** How far ahead the header looks for a sighting, and how often (in simulated time) it looks again. */
+const SIGHTING_DAYS = 3;
+const SIGHTING_STEP_MS = 6 * HOUR_MS;
+
+/**
+ * When the satellite can next be seen by eye from the observer, so the
+ * answer most people want needs no tab. Only for low orbits: higher ones are
+ * rarely bright enough, and their passes are on the Passes tab.
+ */
+function NextSighting({ tracked }: { tracked: Tracked }) {
+  const observer = useApp((s) => s.observer);
+  const now = useSimTime(1000);
+  const { zone } = usePassZone();
+  const low = tracked.elements.orbitClass === 'LEO';
+  // Fixed for six hours at a time, with the window stretched to match, so it always reaches three days ahead.
+  const start = Math.floor(now / SIGHTING_STEP_MS) * SIGHTING_STEP_MS;
+  const passes = useMemo(
+    () =>
+      observer && low
+        ? predictPasses(tracked.satrec, observer, start, SIGHTING_DAYS * DAY_MS + SIGHTING_STEP_MS, { maxPasses: 80 })
+        : null,
+    [tracked, observer, low, start],
+  );
+  if (!passes) return null;
+
+  const next = nextSighting(passes, now);
+  if (!next) {
+    return <p className="mt-1 text-sm text-ink-3">Not visible from you by eye in the next {SIGHTING_DAYS} days</p>;
+  }
+  const from = next.visibleFrom ?? next.rise.time;
+  const when =
+    from <= now ? 'now' : `${formatRelative(from, now)} (${formatLocalDay(from, zone)}, ${formatLocalTime(from, false, zone)})`;
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-sm text-wada-green">
+      <Eye className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <span>
+        Visible from you {when}, up to {next.peak.elevationDeg.toFixed(0)}° {compass(next.peak.azimuthDeg)}
+      </span>
+    </p>
+  );
+}
 
 /** Altitude and speed, set large: the two readings the panel leads with. */
 function Readout({ tracked }: { tracked: Tracked }) {

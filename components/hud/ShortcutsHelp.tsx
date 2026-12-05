@@ -7,7 +7,9 @@ const SHORTCUTS: [string, string][] = [
   ['L', 'Back to live time'],
   ['1 – 5', 'Time speed 1× to 3600×'],
   ['F', 'Close-up of the selected satellite'],
-  ['Esc', 'Clear selection'],
+  ['S', 'Star or unstar the selected satellite'],
+  ['V', 'Sky view: the sky as seen from here'],
+  ['Esc', 'Clear selection, or close the sky view'],
 ];
 
 export function ShortcutsHelp() {

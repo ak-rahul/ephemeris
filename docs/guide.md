@@ -94,7 +94,9 @@ The **Lately** tab shows how the catalogue is changing:
 
 ## A satellite's page
 
-Selecting a satellite replaces the side page with its own. The **star** at its top keeps it among your favourites: it is offered first in Find, and its passes join Tonight's highlights. Stars are kept in this browser.
+Selecting a satellite replaces the side page with its own. The **star** at its top keeps it among your favourites: it is offered first in Find, and its passes join Tonight's highlights. Stars are kept in this browser, and **S** stars or unstars from the keyboard.
+
+With a location set, a low-orbit satellite's page says under its name when it can next be seen by eye from you, in the next three days, and how high it climbs: "Visible from you in 3 hours (Sat, Dec 5, 19:42), up to 63° NE". The **Passes** tab has every pass, seen or not.
 
 The page has four tabs:
 
@@ -175,6 +177,8 @@ After one visit, Ephemeris works without a connection. Satellites keep moving fr
 | `L`       | Back to live time                       |
 | `1` – `5` | Time speed, 1× to 1 hour a second       |
 | `F`       | Close-up view of the selected satellite |
+| `S`       | Star or unstar the selected satellite   |
+| `V`       | Open the sky view                       |
 | `Esc`     | Clear the selection, or close a view    |
 | Arrows    | Look around in the sky view             |
 

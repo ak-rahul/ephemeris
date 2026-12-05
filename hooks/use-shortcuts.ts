@@ -32,6 +32,10 @@ export function useShortcuts() {
         clock.togglePaused();
       } else if (e.key === 'l' || e.key === 'L') clock.goLive();
       else if ((e.key === 'f' || e.key === 'F') && app.selected !== null) app.setFollow(!app.follow);
+      else if ((e.key === 's' || e.key === 'S') && app.selected !== null) {
+        const sat = app.satellites[app.selected];
+        if (sat) app.toggleFavourite(sat.noradId);
+      } else if (e.key === 'v' || e.key === 'V') app.setSkyViewOpen(true);
       else if (/^[1-5]$/.test(e.key)) clock.setRate(RATES[Number(e.key) - 1]);
     };
     window.addEventListener('keydown', onKey);

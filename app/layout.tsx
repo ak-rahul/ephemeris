@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from 'next/font/goog
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SPACE } from '@/lib/palette';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const serif = Instrument_Serif({
@@ -17,13 +18,8 @@ const mono = IBM_Plex_Mono({ variable: '--font-plex-mono', subsets: ['latin'], w
 const description =
   'Track every active satellite in real time on a 3D globe. See what is overhead, predict naked-eye passes for your location, and scrub through time.';
 
-/** Absolute base for Open Graph image URLs: set NEXT_PUBLIC_SITE_URL in production (Vercel provides its own). */
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: 'Ephemeris · Live satellite tracker',
   description,
   applicationName: 'Ephemeris',
