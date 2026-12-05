@@ -86,7 +86,8 @@ function LocationForm({ onDone }: { onDone: () => void }) {
       <DialogHeader>
         <DialogTitle>Where are you?</DialogTitle>
         <DialogDescription>
-          Your location is used to predict passes and list what is overhead. It stays in this browser and is never sent anywhere.
+          Your location is used to predict passes and list what is overhead. It stays in this browser, and is sent out, rounded to
+          about 10 km, only if you turn on the cloud forecast.
         </DialogDescription>
       </DialogHeader>
 
