@@ -15,18 +15,22 @@ import { EARTH_PLACEHOLDER } from '@/lib/palette';
 
 /*
  * Textures (all NASA, public domain):
- *  - earth/MM.jpg: Blue Marble Next Generation with topography and
+ *  - earth/MM.webp: Blue Marble Next Generation with topography and
  *    bathymetry, one per month, so snow cover and vegetation match the season.
- *  - night.jpg: Black Marble 2016 city lights, thresholded to drop the
+ *  - night.webp: Black Marble 2016 city lights, thresholded to drop the
  *    moonlit-land background.
  *  - surface.jpg: R = GEBCO land elevation, G = open-water mask (sea level in
  *    the elevation model and blue in the imagery), for relief and sun glint.
+ *    Kept as JPEG with full-resolution colour: WebP halves the resolution of
+ *    two of its three channels, which blurs the data along every coast.
+ * The day and night images are WebP, about 40% smaller than the JPEGs they
+ * were made from, at quality 82 and 86.
  */
 /** 4096 x 2048 by default; 2048 x 1024 copies in textures/2k use a quarter of the GPU memory (about 35 MB in all, not 135). */
 const LOW_POWER = isLowPowerDevice();
 const TEXTURE_DIR = LOW_POWER ? '/textures/2k' : '/textures';
 const TEXTURE_WIDTH = LOW_POWER ? 2048 : 4096;
-const monthUrl = (month: number) => `${TEXTURE_DIR}/earth/${String(month + 1).padStart(2, '0')}.jpg`;
+const monthUrl = (month: number) => `${TEXTURE_DIR}/earth/${String(month + 1).padStart(2, '0')}.webp`;
 
 /** Exaggeration of the terrain relief: real mountains are invisible from orbit at true scale. */
 const RELIEF = 28;
@@ -207,7 +211,7 @@ export function Earth({ children }: { children?: ReactNode }) {
   const group = useRef<THREE.Group>(null);
   const maxAnisotropy = useThree((s) => Math.min(8, s.gl.capabilities.getMaxAnisotropy()));
   const [firstDay, night, surface] = useTexture(
-    [monthUrl(new Date(clock.now()).getUTCMonth()), `${TEXTURE_DIR}/night.jpg`, `${TEXTURE_DIR}/surface.jpg`],
+    [monthUrl(new Date(clock.now()).getUTCMonth()), `${TEXTURE_DIR}/night.webp`, `${TEXTURE_DIR}/surface.jpg`],
     (textures) => {
       for (const t of textures) {
         t.colorSpace = THREE.NoColorSpace;

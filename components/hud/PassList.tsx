@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSimTime } from '@/hooks/use-clock';
 import { usePassZone } from '@/hooks/use-observer-zone';
 import type { Tracked } from '@/hooks/use-satrec';
 import { clock } from '@/lib/clock';
@@ -143,8 +144,8 @@ function PassRow({ pass, tracked, observer, zone }: RowProps) {
                 mag <span className="font-mono text-foreground">{formatMagnitude(magnitude)}</span>
               </span>
             )}
-            {pass.visibility === 'visible' && pass.visibleFrom && !pass.inProgressAtStart && (
-              <span className="text-wada-green">look up {formatRelative(pass.visibleFrom, clock.now())}</span>
+            {pass.visibility === 'visible' && pass.visibleFrom && pass.visibleUntil && !pass.inProgressAtStart && (
+              <LookUp from={pass.visibleFrom} until={pass.visibleUntil} />
             )}
           </div>
         </CollapsibleTrigger>
@@ -154,6 +155,17 @@ function PassRow({ pass, tracked, observer, zone }: RowProps) {
       </Collapsible>
     </li>
   );
+}
+
+/**
+ * "look up in 12 minutes", kept current: it reads the clock on its own every
+ * few seconds and when time is turned, so it does not go stale while the list
+ * stays open. Gone once the pass can no longer be seen.
+ */
+function LookUp({ from, until }: { from: number; until: number }) {
+  const now = useSimTime(5000);
+  if (now >= until) return null;
+  return <span className="text-wada-green">look up {from <= now ? 'now' : formatRelative(from, now)}</span>;
 }
 
 function PassDetails({ pass, tracked, observer, zone }: RowProps) {

@@ -15,7 +15,8 @@
  * Only this origin's GET requests are handled; nothing else is touched.
  */
 
-const VERSION = 'v1';
+// v2: the Earth images became WebP; a new version drops the kept JPEGs.
+const VERSION = 'v2';
 const STATIC = `ephemeris-static-${VERSION}`;
 const ASSETS = `ephemeris-assets-${VERSION}`;
 const PAGES = `ephemeris-pages-${VERSION}`;

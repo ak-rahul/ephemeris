@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The Earth's day and night images are WebP, about 40% smaller: a first visit downloads about 1 MB less.
+- "Look up in …" in the pass list keeps counting down while the list is open, and when time is turned.
+- The sky view takes the keyboard focus, so its keys no longer reach the time ruler behind it.
+- A saved place at the date line or a pole is recognised as the same place.
+
 ## 1.0.0 (2026-12-05)
 
 The first release.
