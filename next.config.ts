@@ -27,6 +27,9 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
+  // Keep `next dev` from writing an AGENTS.md into the project root.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   turbopack: {
     resolveAlias: {
       '#wasm-single-thread': './lib/stubs/satellite-wasm.ts',
